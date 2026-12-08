@@ -43,16 +43,21 @@ namespace MHServerEmu.Games.Entities.Avatars
         NumRequestTypes
     }
 
-    public enum AbilitySlotOpValidateResult
+    public enum AbilitySlotOpValidateResult // Gazillion::CAvatar::DisplayAbilitySlotOpFailureMessage()
     {
         Valid,
         PowerNotUsableByAvatar,
         PowerNotActive,
         PowerSlotMismatch,
         PowerNotUnlocked,
+#if GAME_VERSION_1_48
+        PowerNoPointsAllocated,
+#endif
         SwapSameSlot,
         ItemNotEquipped,
+#if GAME_VERSION_1_52 || GAME_VERSION_1_53
         AvatarIsInCombat,
+#endif
         GenericError
     }
 

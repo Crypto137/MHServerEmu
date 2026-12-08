@@ -3859,6 +3859,7 @@ namespace MHServerEmu.Games.Entities.Avatars
         {
             if (!Verify.IsTrue(IsActiveAbilitySlot(slot))) return AbilitySlotOpValidateResult.GenericError;
 
+#if GAME_VERSION_1_52 || GAME_VERSION_1_53
             if (Properties.HasProperty(PropertyEnum.IsInCombat))
             {
                 // Only mapped powers are allowed to be equipped in combat
@@ -3867,6 +3868,7 @@ namespace MHServerEmu.Games.Entities.Avatars
 
                 return AbilitySlotOpValidateResult.AvatarIsInCombat;
             }
+#endif
 
             Prototype abilityProto = abilityProtoRef.As<Prototype>();
             PowerPrototype powerProto = abilityProto as PowerPrototype;
@@ -3913,7 +3915,13 @@ namespace MHServerEmu.Games.Entities.Avatars
             {
                 int powerRank = GetPowerRank(powerProtoRef);
                 if (powerRank <= 0)
+                {
+#if GAME_VERSION_1_52 || GAME_VERSION_1_53
                     return AbilitySlotOpValidateResult.PowerNotUnlocked;
+#else
+                    return AbilitySlotOpValidateResult.PowerNoPointsAllocated;
+#endif
+                }
             }
 
             return AbilitySlotOpValidateResult.Valid;
