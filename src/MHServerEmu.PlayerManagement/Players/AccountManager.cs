@@ -22,6 +22,7 @@ namespace MHServerEmu.PlayerManagement.Players
         PasswordInvalid,
         FlagAlreadySet,
         FlagNotSet,
+        RequestUserLevelTooLow,
     }
 
     /// <summary>
@@ -132,7 +133,7 @@ namespace MHServerEmu.PlayerManagement.Players
         /// <summary>
         /// Changes the player name of the <see cref="DBAccount"/> with the specified email. Returns <see langword="true"/> if successful.
         /// </summary>
-        public static AccountOperationResult ChangeAccountPlayerName(string email, string newPlayerName)
+        public static AccountOperationResult ChangeAccountPlayerName(string email, string newPlayerName, AccountUserLevel requestUserLevel = AccountUserLevel.Admin)
         {
             IDBManager dbManager = IDBManager.Instance;
 
@@ -142,6 +143,9 @@ namespace MHServerEmu.PlayerManagement.Players
 
             if (dbManager.TryQueryAccountByEmail(email, out DBAccount account) == false)
                 return AccountOperationResult.EmailNotFound;
+
+            if (account.UserLevel > requestUserLevel)
+                return AccountOperationResult.RequestUserLevelTooLow;
 
             if (dbManager.TryGetPlayerDbIdByName(newPlayerName, out _, out _))
                 return AccountOperationResult.PlayerNameAlreadyUsed;
@@ -162,7 +166,7 @@ namespace MHServerEmu.PlayerManagement.Players
         /// <summary>
         /// Changes the password of the <see cref="DBAccount"/> with the specified email. Returns <see langword="true"/> if successful.
         /// </summary>
-        public static AccountOperationResult ChangeAccountPassword(string email, string newPassword)
+        public static AccountOperationResult ChangeAccountPassword(string email, string newPassword, AccountUserLevel requestUserLevel = AccountUserLevel.Admin)
         {
             IDBManager dbManager = IDBManager.Instance;
 
@@ -172,6 +176,9 @@ namespace MHServerEmu.PlayerManagement.Players
 
             if (dbManager.TryQueryAccountByEmail(email, out DBAccount account) == false)
                 return AccountOperationResult.EmailNotFound;
+
+            if (account.UserLevel > requestUserLevel)
+                return AccountOperationResult.RequestUserLevelTooLow;
 
             account.PasswordHash = CryptographyHelper.HashPassword(newPassword, out byte[] salt);
             account.Salt = salt;
@@ -203,19 +210,22 @@ namespace MHServerEmu.PlayerManagement.Players
         /// <summary>
         /// Sets the specified <see cref="AccountFlags"/> for the <see cref="DBAccount"/> with the provided email.
         /// </summary>
-        public static AccountOperationResult SetFlag(string email, AccountFlags flag)
+        public static AccountOperationResult SetFlag(string email, AccountFlags flag, AccountUserLevel requestUserLevel = AccountUserLevel.Admin)
         {
             if (IDBManager.Instance.TryQueryAccountByEmail(email, out DBAccount account) == false)
                 return AccountOperationResult.EmailNotFound;
 
-            return SetFlag(account, flag);
+            return SetFlag(account, flag, requestUserLevel);
         }
 
         /// <summary>
         /// Sets the specified <see cref="AccountFlags"/> for the provided <see cref="DBAccount"/>.
         /// </summary>
-        public static AccountOperationResult SetFlag(DBAccount account, AccountFlags flag)
+        public static AccountOperationResult SetFlag(DBAccount account, AccountFlags flag, AccountUserLevel requestUserLevel)
         {
+            if (account.UserLevel > requestUserLevel)
+                return AccountOperationResult.RequestUserLevelTooLow;
+
             if (account.Flags.HasFlag(flag))
                 return AccountOperationResult.FlagAlreadySet;
 
@@ -229,19 +239,22 @@ namespace MHServerEmu.PlayerManagement.Players
         /// <summary>
         /// Clears the specified <see cref="AccountFlags"/> for the <see cref="DBAccount"/> with the provided email.
         /// </summary>
-        public static AccountOperationResult ClearFlag(string email, AccountFlags flag)
+        public static AccountOperationResult ClearFlag(string email, AccountFlags flag, AccountUserLevel requestUserLevel = AccountUserLevel.Admin)
         {
             if (IDBManager.Instance.TryQueryAccountByEmail(email, out DBAccount account) == false)
                 return AccountOperationResult.EmailNotFound;
 
-            return ClearFlag(account, flag);
+            return ClearFlag(account, flag, requestUserLevel);
         }
 
         /// <summary>
         /// Clears the specified <see cref="AccountFlags"/> for the provided <see cref="DBAccount"/>.
         /// </summary>
-        public static AccountOperationResult ClearFlag(DBAccount account, AccountFlags flag)
+        public static AccountOperationResult ClearFlag(DBAccount account, AccountFlags flag, AccountUserLevel requestUserLevel)
         {
+            if (account.UserLevel > requestUserLevel)
+                return AccountOperationResult.RequestUserLevelTooLow;
+
             if (account.Flags.HasFlag(flag) == false)
                 return AccountOperationResult.FlagNotSet;
 
@@ -276,6 +289,9 @@ namespace MHServerEmu.PlayerManagement.Players
 
                 case AccountOperationResult.PasswordInvalid:
                     return "Password must between 3 and 64 characters long.";
+
+                case AccountOperationResult.RequestUserLevelTooLow:
+                    return "You do not have enough privileges to execute this account operation.";
 
                 default:
                     return result.ToString();

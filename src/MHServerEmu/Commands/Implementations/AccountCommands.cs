@@ -45,11 +45,12 @@ namespace MHServerEmu.Commands.Implementations
             string playerName = @params[1];
 
             DBAccount account = CommandHelper.GetClientAccount(client);
+            AccountUserLevel requestUserLevel = account != null ? account.UserLevel : AccountUserLevel.Admin;
 
-            if (client != null && account.UserLevel < AccountUserLevel.Moderator && email != account.Email)
+            if (account != null && requestUserLevel < AccountUserLevel.Moderator && string.Equals(email, account.Email, StringComparison.OrdinalIgnoreCase) == false)
                 return "You are allowed to change player name only for your own account.";
 
-            AccountOperationResult result = AccountManager.ChangeAccountPlayerName(email, playerName);
+            AccountOperationResult result = AccountManager.ChangeAccountPlayerName(email, playerName, requestUserLevel);
             if (result != AccountOperationResult.Success)
             {
                 string errorText = AccountManager.GetOperationResultString(result, email, playerName);
@@ -69,11 +70,12 @@ namespace MHServerEmu.Commands.Implementations
             string password = @params[1];
 
             DBAccount account = CommandHelper.GetClientAccount(client);
+            AccountUserLevel requestUserLevel = account != null ? account.UserLevel : AccountUserLevel.Admin;
 
-            if (client != null && account.UserLevel < AccountUserLevel.Moderator && email != account.Email)
+            if (account != null && requestUserLevel < AccountUserLevel.Moderator && string.Equals(email, account.Email, StringComparison.OrdinalIgnoreCase) == false)
                 return "You are allowed to change password only for your own account.";
 
-            AccountOperationResult result = AccountManager.ChangeAccountPassword(email, password);
+            AccountOperationResult result = AccountManager.ChangeAccountPassword(email, password, requestUserLevel);
             if (result != AccountOperationResult.Success)
             {
                 string errorText = AccountManager.GetOperationResultString(result, email);
@@ -143,7 +145,7 @@ namespace MHServerEmu.Commands.Implementations
         public string Ban(string[] @params, NetClient client)
         {
             string email = @params[0];
-            return SetAccountFlag(email, AccountFlags.IsBanned);
+            return SetAccountFlag(email, client, AccountFlags.IsBanned);
         }
 
         [Command("unban")]
@@ -154,7 +156,7 @@ namespace MHServerEmu.Commands.Implementations
         public string Unban(string[] @params, NetClient client)
         {
             string email = @params[0];
-            return ClearAccountFlag(email, AccountFlags.IsBanned);
+            return ClearAccountFlag(email, client, AccountFlags.IsBanned);
         }
 
         [Command("whitelist")]
@@ -165,7 +167,7 @@ namespace MHServerEmu.Commands.Implementations
         public string Whitelist(string[] @params, NetClient client)
         {
             string email = @params[0];
-            return SetAccountFlag(email, AccountFlags.IsWhitelisted);
+            return SetAccountFlag(email, client, AccountFlags.IsWhitelisted);
         }
 
         [Command("unwhitelist")]
@@ -176,7 +178,7 @@ namespace MHServerEmu.Commands.Implementations
         public string Unwhitelist(string[] @params, NetClient client)
         {
             string email = @params[0];
-            return ClearAccountFlag(email, AccountFlags.IsWhitelisted);
+            return ClearAccountFlag(email, client, AccountFlags.IsWhitelisted);
         }
 
         [Command("info")]
@@ -223,9 +225,12 @@ namespace MHServerEmu.Commands.Implementations
             return string.Empty;
         }
 
-        private static string SetAccountFlag(string email, AccountFlags flag)
+        private static string SetAccountFlag(string email, NetClient client, AccountFlags flag)
         {
-            AccountOperationResult result = AccountManager.SetFlag(email, flag);
+            DBAccount account = CommandHelper.GetClientAccount(client);
+            AccountUserLevel requestUserLevel = account != null ? account.UserLevel : AccountUserLevel.Admin;
+
+            AccountOperationResult result = AccountManager.SetFlag(email, flag, requestUserLevel);
             if (result != AccountOperationResult.Success)
             {
                 string errorText = AccountManager.GetOperationResultString(result, email);
@@ -235,9 +240,12 @@ namespace MHServerEmu.Commands.Implementations
             return $"Successfully set flag {flag} for account {email}.";
         }
 
-        private static string ClearAccountFlag(string email, AccountFlags flag)
+        private static string ClearAccountFlag(string email, NetClient client, AccountFlags flag)
         {
-            AccountOperationResult result = AccountManager.ClearFlag(email, flag);
+            DBAccount account = CommandHelper.GetClientAccount(client);
+            AccountUserLevel requestUserLevel = account != null ? account.UserLevel : AccountUserLevel.Admin;
+
+            AccountOperationResult result = AccountManager.ClearFlag(email, flag, requestUserLevel);
             if (result != AccountOperationResult.Success)
             {
                 string errorText = AccountManager.GetOperationResultString(result, email);
