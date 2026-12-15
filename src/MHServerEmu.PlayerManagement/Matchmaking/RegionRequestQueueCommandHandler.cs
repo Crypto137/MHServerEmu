@@ -60,11 +60,13 @@ namespace MHServerEmu.PlayerManagement.Matchmaking
             if (!Verify.IsNotNull(queue, $"Player [{_player}] attempted to enter queue for non-queue region [{regionRef.GetName()}]"))
                 return;
 
+#if GAME_VERSION_1_52 || GAME_VERSION_1_53
             if (difficultyTierRef == PrototypeId.Invalid)
             {
                 OnRemoveFromQueue();
                 return;
             }
+#endif
 
             RegionTransferFailure canEnterRegion = _player.CanEnterRegion(queue.Prototype, true);
             if (canEnterRegion != RegionTransferFailure.eRTF_NoError)
