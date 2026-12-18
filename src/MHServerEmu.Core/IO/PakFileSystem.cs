@@ -7,6 +7,7 @@ namespace MHServerEmu.Core.IO
     {
         Default,        // mu_cdata.sip
         Calligraphy,    // Introduced in 1.31, in versions prior to that everything is stored in a single pak
+        Patch,          // Custom pak file that overrides normal paks
     }
 
     /// <summary>
@@ -18,12 +19,13 @@ namespace MHServerEmu.Core.IO
         private static readonly string[] PakFilePaths =
         [
             Path.Combine(PakDirectory, "mu_cdata.sip"),
-            Path.Combine(PakDirectory, "Calligraphy.sip")
+            Path.Combine(PakDirectory, "Calligraphy.sip"),
+            Path.Combine(PakDirectory, "patch.sip"),
         ];
 
         private static readonly Logger Logger = LogManager.CreateLogger();
 
-        private readonly PakFile[] _paks = new PakFile[PakFilePaths.Length];
+        private readonly List<PakFile> _onDiskDb = new();
 
         public static PakFileSystem Instance { get; } = new();
 
@@ -32,22 +34,47 @@ namespace MHServerEmu.Core.IO
         /// <summary>
         /// Loads and initializes pak files from disk.
         /// </summary>
-        public bool Initialize()
+        public bool Configure()
         {
+            if (!Verify.IsTrue(_onDiskDb.Count == 0)) return false;
+
             for (int i = 0; i < PakFilePaths.Length; i++)
             {
                 string filePath = PakFilePaths[i];
 
-                if (File.Exists(filePath) == false)
+                if (i < (int)PakFileId.Patch && File.Exists(filePath) == false)
                 {
                     Logger.Fatal($"mu_cdata.sip and/or Calligraphy.sip are missing! Make sure you copied these files to {PakDirectory}.");
                     return false;
                 }
 
-                _paks[i] = new PakFile(filePath);
-                Logger.Info($"Loaded {_paks[i].Count} entries from {Path.GetFileName(filePath)}");
+                PakFile pakFile = new(filePath);
+                _onDiskDb.Add(pakFile);
+                if (pakFile.LoadPakFile() == false)
+                    continue;
+
+                Logger.Info($"Loaded {_onDiskDb[i].Count} entries from {Path.GetFileName(filePath)}");
             }
 
+            return true;
+        }
+
+        /// <summary>
+        /// Retrieves mod time for a file stored in pak.
+        /// Returns <see langword="false"/> if file is not found.
+        /// </summary>
+        public bool GetModTime(string filePath, out TimeSpan modTime, int pakId)
+        {
+            modTime = default;
+
+            int diskDbCount = _onDiskDb.Count;
+            if (!Verify.IsTrue(pakId >= 0 && pakId < diskDbCount, $"pak id {pakId} not in bounds [0, {diskDbCount})"))
+                return false;
+
+            if (_onDiskDb[pakId].GetFileModTimeInPak(filePath, out int modTimeInt) == false)
+                return false;
+
+            modTime = TimeSpan.FromSeconds(modTimeInt);
             return true;
         }
 
@@ -56,11 +83,18 @@ namespace MHServerEmu.Core.IO
         /// </summary>
         public Stream LoadFromPak(string filePath, int pakId)
         {
-            int diskDbCount = _paks.Length;
+            int patchPakId = (int)PakFileId.Patch;
+            if (patchPakId < _onDiskDb.Count && GetModTime(filePath, out _, patchPakId))
+            {
+                Logger.Trace($"Loading patched file (fname = {filePath})");
+                pakId = patchPakId;
+            }
+
+            int diskDbCount = _onDiskDb.Count;
             if (!Verify.IsTrue(pakId >= 0 && pakId < diskDbCount, $"pak id {pakId} not in bounds [0, {diskDbCount})"))
                 return null;
 
-            return _paks[pakId].LoadFileDataInPak(filePath);
+            return _onDiskDb[pakId].LoadFileDataInPak(filePath);
         }
 
         /// <summary>
@@ -69,7 +103,7 @@ namespace MHServerEmu.Core.IO
         public bool GetResourceFiles(string prefix, List<string> pakResources)
         {
             // NOTE: the client code iterates through all paks rather than just going straight for the default one like we do.
-            _paks[(int)PakFileId.Default].GetFilesFromPak(prefix, pakResources);
+            _onDiskDb[(int)PakFileId.Default].GetFilesFromPak(prefix, pakResources);
             return true;
         }
     }

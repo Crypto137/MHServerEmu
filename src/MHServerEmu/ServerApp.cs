@@ -260,7 +260,7 @@ namespace MHServerEmu
 
             // LiveTuningManager uses data from LiveTuningEventScheduler initialization,
             // and LiveTuningEventScheduler needs GameDatabase to be initialized to get TimeZone from GlobalsPrototype.
-            return PakFileSystem.Instance.Initialize()
+            return PakFileSystem.Instance.Configure()
                 && ProtocolDispatchTable.Instance.Initialize()
                 && GameDatabase.IsInitialized
                 && LiveTuningEventScheduler.Instance.Initialize()

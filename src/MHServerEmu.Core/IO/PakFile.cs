@@ -12,39 +12,47 @@ namespace MHServerEmu.Core.IO
         // PAK / GPAK / .sip files are package files that contain compressed game data files.
         // They consist of a header, an entry table, and data for all stored files compressed using the LZ4 algorithm.
 
-        private const uint Signature = 1196441931;  // KAPG
-        private const uint Version = 1;
+        private const uint PakFileHeader = 1196441931;  // KAPG
+        private const uint PakFileVersion = 1;
 
+        private readonly string _pakFileName;
         private readonly Dictionary<string, PakEntry> _entries = new();
-        private readonly byte[] _data;
+        private byte[] _data = Array.Empty<byte>();
 
         public int Count { get => _entries.Count; }
 
         /// <summary>
         /// Loads a <see cref="PakFile"/> from the specified path.
         /// </summary>
-        public PakFile(string pakFilePath)
+        public PakFile(string pakFileName)
         {
-            if (!Verify.IsTrue(File.Exists(pakFilePath), $"{Path.GetFileName(pakFilePath)} not found"))
-                return;
+            _pakFileName = pakFileName;
+        }
 
-            using FileStream stream = File.OpenRead(pakFilePath);
-            using BinaryReader reader = new(stream);
-
-            // Read file header
-            uint signature = reader.ReadUInt32();
-            if (!Verify.IsTrue(signature == Signature, $"Invalid pak file signature {signature}, expected {Signature}"))
-                return;
-
-            uint version = reader.ReadUInt32();
-            if (!Verify.IsTrue(version == Version, $"Invalid pak file version {version}, expected {Version}"))
-                return;
-
-            // Read all entries
-            int numEntries = reader.ReadInt32();
-
-            if (numEntries > 0)
+        public bool LoadPakFile()
+        {
+            lock (_entries)
             {
+                Clear();
+
+                if (File.Exists(_pakFileName) == false)
+                    return false;
+
+                using FileStream stream = File.OpenRead(_pakFileName);
+                using BinaryReader reader = new(stream);
+
+                // Read file header
+                uint pakFileHeader = reader.ReadUInt32();
+                uint pakFileVersion = reader.ReadUInt32();
+
+                if (!Verify.IsTrue(pakFileHeader == PakFileHeader, $"Pak file {_pakFileName} has header {pakFileHeader}, expected {PakFileHeader}."))
+                    return false;
+
+                if (!Verify.IsTrue(pakFileVersion == PakFileVersion, $"Pak file {_pakFileName} has version {pakFileVersion}, expected {PakFileVersion}."))
+                    return false;
+
+                // Read all entries
+                int numEntries = reader.ReadInt32();
                 _entries.EnsureCapacity(numEntries);
 
                 // We make use of the fact that entries are in the same order as their compressed data that follows,
@@ -67,11 +75,32 @@ namespace MHServerEmu.Core.IO
                 // Read and store compressed data as a single buffer we will slice with spans
                 int dataSize = entry.Offset + entry.CompressedSize;
                 _data = reader.ReadBytes(dataSize);
+
+                return true;
             }
-            else
+        }
+
+        public void Clear()
+        {
+            lock (_entries)
             {
-                // Empty pak file
+                _entries.Clear();
                 _data = Array.Empty<byte>();
+            }
+        }
+
+        public bool GetFileModTimeInPak(string filePath, out int modTime)
+        {
+            lock (_entries)
+            {
+                if (_entries.TryGetValue(filePath, out PakEntry entry) == false)
+                {
+                    modTime = 0;
+                    return false;
+                }
+
+                modTime = entry.ModTime;
+                return true;
             }
         }
 
@@ -80,13 +109,16 @@ namespace MHServerEmu.Core.IO
         /// </summary>
         public Stream LoadFileDataInPak(string filePath)
         {
-            if (!Verify.IsTrue(_entries.TryGetValue(filePath, out PakEntry entry))) return null;
+            lock (_entries)
+            {
+                if (!Verify.IsTrue(_entries.TryGetValue(filePath, out PakEntry entry))) return null;
 
-            ReadOnlySpan<byte> compressedData = _data.AsSpan(entry.Offset, entry.CompressedSize);
-            byte[] uncompressedData = new byte[entry.UncompressedSize];
-            CompressionHelper.LZ4Decode(compressedData, uncompressedData);
+                ReadOnlySpan<byte> compressedData = _data.AsSpan(entry.Offset, entry.CompressedSize);
+                byte[] uncompressedData = new byte[entry.UncompressedSize];
+                CompressionHelper.LZ4Decode(compressedData, uncompressedData);
 
-            return new MemoryStream(uncompressedData);
+                return new MemoryStream(uncompressedData);
+            }
         }
 
         /// <summary>
@@ -94,10 +126,13 @@ namespace MHServerEmu.Core.IO
         /// </summary>
         public void GetFilesFromPak(string prefix, List<string> filePaths)
         {
-            foreach (string filePath in _entries.Keys)
+            lock (_entries)
             {
-                if (filePath.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-                    filePaths.Add(filePath);
+                foreach (string filePath in _entries.Keys)
+                {
+                    if (filePath.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                        filePaths.Add(filePath);
+                }
             }
         }
 
