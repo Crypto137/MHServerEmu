@@ -20,6 +20,7 @@ namespace MHServerEmu.Core.IO
         private byte[] _data = Array.Empty<byte>();
 
         public int Count { get => _entries.Count; }
+        public uint Hash { get; private set; }
 
         /// <summary>
         /// Loads a <see cref="PakFile"/> from the specified path.
@@ -27,6 +28,11 @@ namespace MHServerEmu.Core.IO
         public PakFile(string pakFileName)
         {
             _pakFileName = pakFileName;
+        }
+
+        public override string ToString()
+        {
+            return $"{Path.GetFileName(_pakFileName)} (0x{Hash:X8})";
         }
 
         public bool LoadPakFile()
@@ -75,6 +81,9 @@ namespace MHServerEmu.Core.IO
                 // Read and store compressed data as a single buffer we will slice with spans
                 int dataSize = entry.Offset + entry.CompressedSize;
                 _data = reader.ReadBytes(dataSize);
+
+                // Calculate checksum for validation
+                Hash = HashHelper.Crc32File(_pakFileName);
 
                 return true;
             }

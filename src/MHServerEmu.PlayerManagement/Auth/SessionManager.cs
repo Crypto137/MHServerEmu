@@ -1,7 +1,10 @@
-﻿using Google.ProtocolBuffers;
+﻿using System.Globalization;
+using Google.ProtocolBuffers;
 using Gazillion;
 using MHServerEmu.Core.Helpers;
+using MHServerEmu.Core.IO;
 using MHServerEmu.Core.Logging;
+using MHServerEmu.Core.Memory;
 using MHServerEmu.Core.Network;
 using MHServerEmu.Core.System;
 using MHServerEmu.Core.System.Time;
@@ -35,6 +38,9 @@ namespace MHServerEmu.PlayerManagement.Auth
         private readonly TokenManager<ulong> _platformTicketManager = new();
         // "Platform Tickets" are tokens used to access the Add G page from the MTX store.
 
+        private readonly List<uint> _pakFileHashes = new();
+        private readonly HashSet<string> _allowedJarvisVersions = new();
+
         private readonly Dictionary<ulong, ClientSession> _pendingSessions = new();
         private readonly Dictionary<ulong, IFrontendClient> _activeSessions = new();
 
@@ -52,6 +58,20 @@ namespace MHServerEmu.PlayerManagement.Auth
         {
             _playerManager = playerManager;
             WhitelistEnabled = playerManager.Config.UseWhitelist;
+
+            if (playerManager.Config.ValidateClientPakFiles)
+                PakFileSystem.Instance.GetPakHashes(_pakFileHashes);
+
+            string jarvisVersions = playerManager.Config.AllowedJarvisVersions;
+            if (string.IsNullOrWhiteSpace(jarvisVersions) == false)
+            {
+                string[] splitVersions = jarvisVersions.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                foreach (string jarvisVersion in splitVersions)
+                {
+                    _allowedJarvisVersions.Add(jarvisVersion);
+                    Logger.Info($"Allowed Jarvis version: {jarvisVersions}");
+                }
+            }
         }
 
         public void SetWhitelistEnabled(bool enable)
@@ -95,23 +115,13 @@ namespace MHServerEmu.PlayerManagement.Auth
 #endif
 
             // Check client version
-            if (!Verify.IsTrue(loginDataPB.HasVersion, $"LoginDataPB for {loginDataPB.EmailAddress} contains no version information"))
+            if (ValidateClientVersion(loginDataPB) == false)
                 return AuthStatusCode.PatchRequired;
 
-            if (loginDataPB.Version != Game.Version)
-            {
-                Logger.Warn($"TryCreateSessionFromLoginDataPB(): Client version mismatch ({loginDataPB.Version} instead of {Game.Version})");
-
-                // Fail auth if version mismatch is not allowed
-                if (_playerManager.Config.AllowClientVersionMismatch == false)
-                    return AuthStatusCode.PatchRequired;
-            }
-
             // Verify credentials
-            AuthStatusCode statusCode = AccountManager.TryGetAccountByLoginDataPB(loginDataPB, WhitelistEnabled, out DBAccount account);
-
-            if (statusCode != AuthStatusCode.Success)
-                return statusCode;
+            AuthStatusCode accountManagerStatusCode = AccountManager.TryGetAccountByLoginDataPB(loginDataPB, WhitelistEnabled, out DBAccount account);
+            if (accountManagerStatusCode != AuthStatusCode.Success)
+                return accountManagerStatusCode;
 
             // Validate client downloader
             ClientDownloader downloaderEnum = ClientDownloader.None;
@@ -146,7 +156,7 @@ namespace MHServerEmu.PlayerManagement.Auth
                 .SetSuccess(true)
                 .Build();
 
-            return statusCode;
+            return AuthStatusCode.Success;
         }
 
         /// <summary>
@@ -277,6 +287,78 @@ namespace MHServerEmu.PlayerManagement.Auth
                 _pendingSessions.Remove(kvp.Key);
                 _platformTicketManager.RemoveToken(session.PlatformTicket);
             }
+        }
+
+        private bool ValidateClientVersion(LoginDataPB loginDataPB)
+        {
+            if (!Verify.IsTrue(loginDataPB.HasVersion, $"LoginDataPB for {loginDataPB.EmailAddress} contains no version information"))
+                return false;
+
+            if (loginDataPB.Version != Game.Version)
+            {
+                Logger.Warn($"TryCreateSessionFromLoginDataPB(): Client version mismatch ({loginDataPB.Version} instead of {Game.Version})");
+
+                // Fail auth if version mismatch is not allowed
+                if (_playerManager.Config.AllowClientVersionMismatch == false)
+                    return false;
+            }
+
+            // Check custom data validation
+            if (_pakFileHashes.Count > 0 || _allowedJarvisVersions.Count > 0)
+            {
+                // We use TwoFactorAuthName because it's an unused string field
+                // that's included in LoginDataPB and doesn't get reset after login.
+                if (loginDataPB.HasTwofactorname == false)
+                    return false;
+
+                using var clientPakFileHashesHandle = ListPool<uint>.Get(out List<uint> clientPakFileHashes);
+                if (ParseDataValidationString(loginDataPB.Twofactorname, out string jarvisVersion, clientPakFileHashes) == false)
+                    return false;
+
+                if (_pakFileHashes.Count > 0)
+                {
+                    if (clientPakFileHashes.Count != _pakFileHashes.Count)
+                        return false;
+
+                    for (int i = 0; i < _pakFileHashes.Count; i++)
+                    {
+                        if (clientPakFileHashes[i] != _pakFileHashes[i])
+                            return false;
+                    }
+                }
+
+                if (_allowedJarvisVersions.Count > 0)
+                {
+                    if (_allowedJarvisVersions.Contains(jarvisVersion) == false)
+                        return false;
+                }
+            }
+
+            return true;
+        }
+
+        private static bool ParseDataValidationString(string dataValidationString, out string jarvisVersion, List<uint> pakFileHashes)
+        {
+            jarvisVersion = string.Empty;
+
+            if (string.IsNullOrWhiteSpace(dataValidationString))
+                return false;
+
+            string[] entries = dataValidationString.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (entries.Length < 2)
+                return false;
+
+            jarvisVersion = entries[0];
+
+            for (int i = 1; i < entries.Length; i++)
+            {
+                if (uint.TryParse(entries[i], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint hash) == false)
+                    return false;
+
+                pakFileHashes.Add(hash);
+            }
+
+            return true;
         }
     }
 }

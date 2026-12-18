@@ -42,18 +42,22 @@ namespace MHServerEmu.Core.IO
             {
                 string filePath = PakFilePaths[i];
 
-                if (i < (int)PakFileId.Patch && File.Exists(filePath) == false)
+                if (File.Exists(filePath) == false)
                 {
-                    Logger.Fatal($"mu_cdata.sip and/or Calligraphy.sip are missing! Make sure you copied these files to {PakDirectory}.");
-                    return false;
+                    if (i < (int)PakFileId.Patch)
+                    {
+                        Logger.Fatal($"mu_cdata.sip and/or Calligraphy.sip are missing! Make sure you copied these files to {PakDirectory}.");
+                        return false;
+                    }
+
+                    continue;
                 }
 
                 PakFile pakFile = new(filePath);
                 _onDiskDb.Add(pakFile);
-                if (pakFile.LoadPakFile() == false)
-                    continue;
+                pakFile.LoadPakFile();
 
-                Logger.Info($"Loaded {_onDiskDb[i].Count} entries from {Path.GetFileName(filePath)}");
+                Logger.Info($"Loaded {pakFile.Count} entries from {pakFile}");
             }
 
             return true;
@@ -105,6 +109,15 @@ namespace MHServerEmu.Core.IO
             // NOTE: the client code iterates through all paks rather than just going straight for the default one like we do.
             _onDiskDb[(int)PakFileId.Default].GetFilesFromPak(prefix, pakResources);
             return true;
+        }
+
+        /// <summary>
+        /// Adds hashes for all loaded pak files to the provided <see cref="List{T}"/>.
+        /// </summary>
+        public void GetPakHashes(List<uint> hashes)
+        {
+            foreach (PakFile pakFile in _onDiskDb)
+                hashes.Add(pakFile.Hash);
         }
     }
 }
