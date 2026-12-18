@@ -1,7 +1,7 @@
 ﻿using MHServerEmu.Core.Helpers;
 using MHServerEmu.Core.Logging;
 
-namespace MHServerEmu.Games.GameData
+namespace MHServerEmu.Core.IO
 {
     public enum PakFileId
     {

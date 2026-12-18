@@ -2,7 +2,7 @@
 using MHServerEmu.Core.Helpers;
 using MHServerEmu.Core.Logging;
 
-namespace MHServerEmu.Games.GameData
+namespace MHServerEmu.Core.IO
 {
     /// <summary>
     /// Represents a loaded .sip package file.
