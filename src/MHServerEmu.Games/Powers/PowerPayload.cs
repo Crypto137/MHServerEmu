@@ -354,7 +354,7 @@ namespace MHServerEmu.Games.Powers
             {
                 // Calculate base damage
                 float damageBase = powerProperties[PropertyEnum.DamageBase, damageType];
-                damageBase += powerProperties[PropertyEnum.DamageBaseBonus];
+                damageBase += powerProperties[PropertyEnum.DamageBaseBonus, damageType];
                 damageBase += (float)powerProperties[PropertyEnum.DamageBasePerLevel, damageType] * (int)Properties[PropertyEnum.CombatLevel];
 
                 // Calculate variable activation time bonus (for hold and release powers)

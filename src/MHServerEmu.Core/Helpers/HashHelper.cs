@@ -34,6 +34,26 @@ namespace MHServerEmu.Core.Helpers
             return zlib.crc32(0, bytes, bytes.Length);
         }
 
+        /// <summary>
+        /// Calculates CRC32 of a file at the given path.
+        /// </summary>
+        public static uint Crc32File(string filePath)
+        {
+            if (File.Exists(filePath) == false)
+                return 0;
+
+            using FileStream stream = File.OpenRead(filePath);
+
+            uint crc = 0;
+
+            byte[] buffer = new byte[4096];
+            int count;
+            while ((count = stream.Read(buffer)) > 0)
+                crc = zlib.crc32(crc, buffer, count);
+
+            return crc;
+        }
+
         public static uint Djb2(ReadOnlySpan<byte> bytes)
         {
             uint hash = 5381;

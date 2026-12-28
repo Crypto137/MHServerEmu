@@ -1,4 +1,5 @@
-﻿using MHServerEmu.Core.Logging;
+﻿using MHServerEmu.Core.IO;
+using MHServerEmu.Core.Logging;
 
 namespace MHServerEmu.Games.GameData.Calligraphy
 {

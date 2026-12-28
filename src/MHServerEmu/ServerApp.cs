@@ -4,6 +4,7 @@ using System.Runtime.Versioning;
 using MHServerEmu.Commands;
 using MHServerEmu.Core.Config;
 using MHServerEmu.Core.Helpers;
+using MHServerEmu.Core.IO;
 using MHServerEmu.Core.Logging;
 using MHServerEmu.Core.Logging.Targets;
 using MHServerEmu.Core.Metrics;
@@ -259,7 +260,7 @@ namespace MHServerEmu
 
             // LiveTuningManager uses data from LiveTuningEventScheduler initialization,
             // and LiveTuningEventScheduler needs GameDatabase to be initialized to get TimeZone from GlobalsPrototype.
-            return PakFileSystem.Instance.Initialize()
+            return PakFileSystem.Instance.Configure()
                 && ProtocolDispatchTable.Instance.Initialize()
                 && GameDatabase.IsInitialized
                 && LiveTuningEventScheduler.Instance.Initialize()
