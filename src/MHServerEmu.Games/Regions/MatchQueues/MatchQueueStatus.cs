@@ -61,7 +61,7 @@ namespace MHServerEmu.Games.Regions.MatchQueues
                     uint numPlayers = (uint)kvp.Value.PlayerInfos.Count;
 
                     success &= Serializer.Transfer(archive, ref regionRef);
-#if GAME_VERSION_52 || GAME_VERSION_53
+#if GAME_VERSION_1_52 || GAME_VERSION_1_53
                     success &= Serializer.Transfer(archive, ref difficultyTierRef);
 #endif
                     success &= Serializer.Transfer(archive, ref groupId);
