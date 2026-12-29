@@ -966,8 +966,8 @@ namespace MHServerEmu.Games.Populations
                 Flags |= ClusterObjectFlag.HasModifiers;
             }
 #else
-            // V48_TODO: Modifier set
-            if (EntityProto.ModifiersGuaranteed.HasValue()
+            if ((EntityProto.ModifierSet != PrototypeId.Invalid 
+                || EntityProto.ModifiersGuaranteed.HasValue())
                 && Flags.HasFlag(ClusterObjectFlag.Hostile))
             {
                 Flags |= ClusterObjectFlag.HasModifiers;
