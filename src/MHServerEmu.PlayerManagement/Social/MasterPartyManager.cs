@@ -180,7 +180,6 @@ namespace MHServerEmu.PlayerManagement.Social
                 if (requestingPlayer.CurrentParty != null && requestingPlayer.CurrentParty == targetPlayer.CurrentParty)
                     return GroupingOperationResult.eGOPR_NoChange;
 #else
-                // V48_FIXME?
                 if (requestingPlayer.CurrentParty != null && requestingPlayer.CurrentParty == targetPlayer.CurrentParty)
                     return GroupingOperationResult.eGOPR_SystemError;
 #endif
@@ -329,10 +328,12 @@ namespace MHServerEmu.PlayerManagement.Social
 
             MasterParty party = player.CurrentParty;
 
-            // V48_FIXME
 #if GAME_VERSION_1_52 || GAME_VERSION_1_53
             if (party.SetType(GroupType.GroupType_Raid) == false)
                 return GroupingOperationResult.eGOPR_NoChange;
+#else
+            if (party.SetType(GroupType.GroupType_Raid) == false)
+                return GroupingOperationResult.eGOPR_SystemError;
 #endif
 
             foreach (PlayerHandle member in party)
@@ -352,10 +353,12 @@ namespace MHServerEmu.PlayerManagement.Social
             if (party.MemberCount > GameDatabase.GlobalsPrototype.PlayerPartyMaxSize)
                 return GroupingOperationResult.eGOPR_PartyFull;
 
-            // V48_FIXME
 #if GAME_VERSION_1_52 || GAME_VERSION_1_53
             if (party.SetType(GroupType.GroupType_Party) == false)
                 return GroupingOperationResult.eGOPR_NoChange;
+#else
+            if (party.SetType(GroupType.GroupType_Party) == false)
+                return GroupingOperationResult.eGOPR_SystemError;
 #endif
 
             foreach (PlayerHandle member in party)
@@ -476,10 +479,12 @@ namespace MHServerEmu.PlayerManagement.Social
             if (player == null)
                 return GroupingOperationResult.eGOPR_SystemError;
 
-            // V48_FIXME
 #if GAME_VERSION_1_52 || GAME_VERSION_1_53
             if (player.CurrentParty == null)
                 return GroupingOperationResult.eGOPR_NotInParty;
+#else
+            if (player.CurrentParty == null)
+                return GroupingOperationResult.eGOPR_SystemError;
 #endif
 
             if (player.CurrentParty.Leader != player)
