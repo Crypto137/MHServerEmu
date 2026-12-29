@@ -2018,11 +2018,7 @@ namespace MHServerEmu.Games.Entities
                 PrototypeId avatarProtoRef = avatar.PrototypeDataRef;
 
                 // AvatarLibraryLevel will be set by running the level up logic in the avatar (see OnAvatarCharacterLevelChanged())
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
-                Properties[PropertyEnum.AvatarLibraryCostume, 0, avatarProtoRef] = avatar.Properties[PropertyEnum.CostumeCurrent];
-#else
                 Properties[PropertyEnum.AvatarLibraryCostume, 0, avatarProtoRef] = avatar.EquippedCostumeRef;
-#endif
                 Properties[PropertyEnum.AvatarLibraryTeamUp, 0, avatarProtoRef] = avatar.Properties[PropertyEnum.AvatarTeamUpAgent];
 
                 // Update max level

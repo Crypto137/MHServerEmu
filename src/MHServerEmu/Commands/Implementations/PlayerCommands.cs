@@ -64,6 +64,7 @@ namespace MHServerEmu.Commands.Implementations
             return $"Changing costume to {GameDatabase.GetPrototypeName(costumeProtoRef)}.";
         }
 
+#if GAME_VERSION_1_52 || GAME_VERSION_1_53
         [Command("disablevu")]
         [CommandDescription("Forces the fallback costume for the current hero, reverting visual updates in some cases.")]
         [CommandInvokerType(CommandInvokerType.Client)]
@@ -102,6 +103,7 @@ namespace MHServerEmu.Commands.Implementations
             avatar.ChangeCostume(costumeProtoRef);
             return result;
         }
+#endif
 
         [Command("wipe")]
         [CommandDescription("Wipes all progress associated with the current account.")]

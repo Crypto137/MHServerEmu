@@ -117,9 +117,8 @@ namespace MHServerEmu.Games.Entities.Avatars
 #if GAME_VERSION_1_52 || GAME_VERSION_1_53
         public PrototypeId EquippedCostumeRef { get => Properties[PropertyEnum.CostumeCurrent]; }
 #else
-        public PrototypeId EquippedCostumeRef { get => PrototypeId.Invalid; }   // V48_FIXME
+        public PrototypeId EquippedCostumeRef { get => GetEquippedCostume() is Item equippedCostume ? equippedCostume.PrototypeDataRef : PrototypeId.Invalid; }
 #endif
-        public CostumePrototype EquippedCostume { get => EquippedCostumeRef.As<CostumePrototype>(); }
 
         public bool IsUsingGamepadInput { get; set; } = false;
         public PrototypeId CurrentTransformMode { get; private set; } = PrototypeId.Invalid;
@@ -5088,6 +5087,32 @@ namespace MHServerEmu.Games.Entities.Avatars
             return result;
         }
 
+#if GAME_VERSION_1_52 || GAME_VERSION_1_53
+        public CostumePrototype GetEquippedCostume()
+        {
+            return EquippedCostumeRef.As<CostumePrototype>();
+        }
+#else
+        public Item GetEquippedCostume()
+        {
+            Game game = Game;
+            if (!Verify.IsNotNull(game)) return null;
+
+            Inventory equippedCostumes = GetInventory(InventoryConvenienceLabel.Costume);
+            if (!Verify.IsNotNull(equippedCostumes)) return null;
+
+            // NOTE: The client uses Inventory::Iterator here
+            ulong equippedCostumeId = equippedCostumes.GetAnyEntity();
+            if (equippedCostumeId == InvalidId)
+                return null;
+
+            Item equippedCostume = game.EntityManager.GetEntity<Item>(equippedCostumeId);
+            if (!Verify.IsNotNull(equippedCostume)) return null;
+
+            return equippedCostume;
+        }
+#endif
+
         public PrototypeId GetCurrentCostumePrototypeRef()
         {
             PrototypeId equippedCostumeRef = EquippedCostumeRef;
@@ -5099,10 +5124,20 @@ namespace MHServerEmu.Games.Entities.Avatars
 
         public AssetId GetCurrentCostumeAssetRef()
         {
+#if GAME_VERSION_1_52 || GAME_VERSION_1_53
             // HACK: Return starting costume for Entity/Items/Costumes/Costume.defaults to avoid spam when forcing pre-VU costumes
-            CostumePrototype equippedCostume = EquippedCostume;
+            CostumePrototype equippedCostume = GetEquippedCostume();
             if (equippedCostume != null && equippedCostume.DataRef != (PrototypeId)10774581141289766864)
                 return equippedCostume.CostumeUnrealClass;
+#else
+            Item equippedCostume = GetEquippedCostume();
+            if (equippedCostume != null)
+            {
+                CostumePrototype costumeProto = equippedCostume.Prototype as CostumePrototype;
+                if (Verify.IsNotNull(costumeProto))
+                    return costumeProto.CostumeUnrealClass;
+            }
+#endif
 
             return GetStartingCostumeAssetRef();
         }
