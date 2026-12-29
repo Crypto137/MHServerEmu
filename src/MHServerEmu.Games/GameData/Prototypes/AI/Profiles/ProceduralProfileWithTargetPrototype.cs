@@ -413,14 +413,14 @@ namespace MHServerEmu.Games.GameData.Prototypes
 
         //---
 
+#if GAME_VERSION_1_52 || GAME_VERSION_1_53
         private enum State
         {
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
             WanderInPlace,
-#endif
             Delay,
             Wander,
         }
+#endif
 
         public override void Think(AIController ownerController)
         {
@@ -480,7 +480,16 @@ namespace MHServerEmu.Games.GameData.Prototypes
                     break;
             }
 #else
-            // V48_FIXME: Wander/Delay
+            if (proceduralAI.GetState(0) == Delay.Instance)
+            {
+                HandleContext(proceduralAI, ownerController, DelayAfterWander);
+            }
+            else
+            {
+                StaticBehaviorReturnType contextResult = HandleContext(proceduralAI, ownerController, Wander);
+                if (contextResult != StaticBehaviorReturnType.Running)
+                    HandleContext(proceduralAI, ownerController, DelayAfterWander);
+            }
 #endif
         }
 
