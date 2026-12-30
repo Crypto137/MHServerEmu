@@ -250,7 +250,7 @@ namespace MHServerEmu.Games.Entities.Avatars
             AvatarPrototype avatarProto = avatar.AvatarPrototype;
             if (!Verify.IsNotNull(avatarProto)) return false;
 
-            for (AbilitySlot slot = AbilitySlot.PrimaryAction; slot < AbilitySlot.NumActions; slot++)
+            for (AbilitySlot slot = AbilitySlot.ActiveFirst; slot <= AbilitySlot.ActiveLast; slot++)
             {
                 PrototypeId abilityProtoRef = GetAbilityInAbilitySlot(slot);
                 if (abilityProtoRef == PrototypeId.Invalid)
@@ -268,6 +268,22 @@ namespace MHServerEmu.Games.Entities.Avatars
 
                 SetAbilityInAbilitySlot(PrototypeId.Invalid, slot);
             }
+
+#if GAME_VERSION_1_48
+            for (AbilitySlot slot = AbilitySlot.HotkeyFirst; slot <= AbilitySlot.HotkeyLast; slot++)
+            {
+                PrototypeId abilityProtoRef = GetAbilityInHotkeySlot(slot);
+                if (abilityProtoRef == PrototypeId.Invalid)
+                    continue;
+
+                // Do not remove powers that are still available
+                avatar.GetPowerProgressionInfo(abilityProtoRef, out PowerProgressionInfo powerInfo);
+                if (avatar.ComputePowerRank(ref powerInfo, PowerSpecIndex, out _) > 0)
+                    continue;
+
+                SetAbilityInHotkeySlot(PrototypeId.Invalid, slot, AbilitySlot.Invalid);
+            }
+#endif
 
 #if GAME_VERSION_1_52 || GAME_VERSION_1_53
             SlotDefaultAbilities(avatar);
