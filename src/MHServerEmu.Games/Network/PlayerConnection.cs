@@ -571,6 +571,10 @@ namespace MHServerEmu.Games.Network
                 case ClientToGameServerMessage.NetMessageChangeDifficulty:                  OnChangeDifficulty(message); break;
 #endif
                 // case ClientToGameServerMessage.NetMessageSelectPublicEventTeam:          OnSelectPublicEventTeam(message); break;
+#if GAME_VERSION_1_48
+                case ClientToGameServerMessage.NetMessageAssignHotkey:                      OnAssignHotkey(message); break;
+                case ClientToGameServerMessage.NetMessageUnassignHotkey:                    OnUnassignHotkey(message); break;
+#endif
 #if GAME_VERSION_1_52 || GAME_VERSION_1_53
                 case ClientToGameServerMessage.NetMessageRefreshAbilityKeyMapping:          OnRefreshAbilityKeyMapping(message); break;
 #else
@@ -1360,6 +1364,39 @@ namespace MHServerEmu.Games.Network
 #endif
 
             avatar.Properties[PropertyEnum.DifficultyTierPreference] = difficultyTierProtoRef;
+        }
+#endif
+
+#if GAME_VERSION_1_48
+        private void OnAssignHotkey(in MailboxMessage message)
+        {
+            var assignHotkey = message.As<NetMessageAssignHotkey>();
+            if (!Verify.IsNotNull(assignHotkey)) return;
+
+            Avatar avatar = Game.EntityManager.GetEntity<Avatar>(assignHotkey.AvatarId);
+            if (!Verify.IsNotNull(avatar)) return;
+
+            if (!Verify.IsTrue(avatar.GetOwnerOfType<Player>() == Player, $"Player [{Player}] is attempting to assign hotkey for avatar [{avatar}] that belongs to another player"))
+                return;
+
+            avatar.SlotHotkey((PrototypeId)assignHotkey.PrototypeRefId, (int)assignHotkey.KeyMappingIndex,
+                (AbilitySlot)assignHotkey.SlotNumber, (AbilitySlot)assignHotkey.DestinationSlotNumber, false);
+        }
+#endif
+
+#if GAME_VERSION_1_48
+        private void OnUnassignHotkey(in MailboxMessage message)
+        {
+            var unassignHotkey = message.As<NetMessageUnassignHotkey>();
+            if (!Verify.IsNotNull(unassignHotkey)) return;
+
+            Avatar avatar = Game.EntityManager.GetEntity<Avatar>(unassignHotkey.AvatarId);
+            if (!Verify.IsNotNull(avatar)) return;
+
+            if (!Verify.IsTrue(avatar.GetOwnerOfType<Player>() == Player, $"Player [{Player}] is attempting to unassign hotkey for avatar [{avatar}] that belongs to another player"))
+                return;
+
+            avatar.UnslotHotkey((int)unassignHotkey.KeyMappingIndex, (AbilitySlot)unassignHotkey.SlotNumber, false);
         }
 #endif
 

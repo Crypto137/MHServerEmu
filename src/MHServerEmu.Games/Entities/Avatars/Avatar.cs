@@ -3628,6 +3628,79 @@ namespace MHServerEmu.Games.Entities.Avatars
             return true;
         }
 
+#if GAME_VERSION_1_48
+        public AbilitySlotOpValidateResult IsAbilityEquippableInHotkeySlot(PrototypeId abilityProtoRef, AbilitySlot hotkeySlot, AbilitySlot destinationAbilitySlot)
+        {
+            if (!Verify.IsTrue(IsHotkeyAbilitySlot(hotkeySlot))) return AbilitySlotOpValidateResult.GenericError;
+
+            return IsAbilityEquippableInSlot(abilityProtoRef, destinationAbilitySlot, false);
+        }
+#endif
+
+#if GAME_VERSION_1_48
+        public bool SlotHotkey(PrototypeId abilityProtoRef, int keyMappingIndex, AbilitySlot hotkeySlot, AbilitySlot destinationAbilitySlot, bool sendToClient)
+        {
+            if (IsAbilityEquippableInHotkeySlot(abilityProtoRef, hotkeySlot, destinationAbilitySlot) != AbilitySlotOpValidateResult.Valid)
+                return false;
+
+            AbilityKeyMapping keyMapping = GetAbilityKeyMappingIgnoreTransient(keyMappingIndex, GetPowerSpecIndexActive());
+            if (!Verify.IsNotNull(keyMapping)) return false;
+
+            keyMapping.SetAbilityInHotkeySlot(abilityProtoRef, hotkeySlot, destinationAbilitySlot);
+
+            // Notify the client if needed
+            if (sendToClient)
+            {
+                Player player = GetOwnerOfType<Player>();
+                if (!Verify.IsNotNull(player)) return false;
+
+                if (player.InterestedInEntity(this, AOINetworkPolicyValues.AOIChannelOwner))
+                {
+                    player.SendMessage(NetMessageAssignHotkeyFromServer.CreateBuilder()
+                        .SetAvatarId(Id)
+                        .SetPrototypeRefId((ulong)abilityProtoRef)
+                        .SetKeyMappingIndex((uint)keyMappingIndex)
+                        .SetSlotNumber((uint)hotkeySlot)
+                        .SetDestinationSlotNumber((uint)destinationAbilitySlot)
+                        .Build());
+                }
+            }
+
+            return true;
+        }
+#endif
+
+#if GAME_VERSION_1_48
+        public bool UnslotHotkey(int keyMappingIndex, AbilitySlot hotkeySlot, bool sendToClient)
+        {
+            AbilityKeyMapping keyMapping = GetAbilityKeyMappingIgnoreTransient(keyMappingIndex, GetPowerSpecIndexActive());
+            if (!Verify.IsNotNull(keyMapping)) return false;
+
+            PrototypeId abilityProtoRef = keyMapping.GetAbilityInHotkeySlot(hotkeySlot);
+            if (!Verify.IsTrue(abilityProtoRef != PrototypeId.Invalid)) return false;
+
+            keyMapping.SetAbilityInHotkeySlot(PrototypeId.Invalid, hotkeySlot, AbilitySlot.Invalid);
+
+            // Notify the client if needed
+            if (sendToClient)
+            {
+                Player player = GetOwnerOfType<Player>();
+                if (!Verify.IsNotNull(player)) return false;
+
+                if (player.InterestedInEntity(this, AOINetworkPolicyValues.AOIChannelOwner))
+                {
+                    player.SendMessage(NetMessageUnassignHotkeyFromServer.CreateBuilder()
+                        .SetAvatarId(Id)
+                        .SetKeyMappingIndex((uint)keyMappingIndex)
+                        .SetSlotNumber((uint)hotkeySlot)
+                        .Build());
+                }
+            }
+
+            return true;
+        }
+#endif
+
 #if GAME_VERSION_1_52 || GAME_VERSION_1_53
         public bool RefreshAbilityKeyMapping(bool sendToClient)
         {
@@ -3963,11 +4036,11 @@ namespace MHServerEmu.Games.Entities.Avatars
         }
 
         /// <summary>
-        /// Checks if an <see cref="AbilitySlot"/> is valid.
+        /// Checks if an <see cref="AbilitySlot"/> is valid and not a hotkey.
         /// </summary>
         public static bool IsActiveAbilitySlot(AbilitySlot slot)
         {
-            return slot > AbilitySlot.Invalid && slot < AbilitySlot.NumSlotsTotal;
+            return (slot >= AbilitySlot.ActiveFirst && slot <= AbilitySlot.ActiveLast) || IsDedicatedAbilitySlot(slot);
         }
 
         /// <summary>
@@ -3975,15 +4048,25 @@ namespace MHServerEmu.Games.Entities.Avatars
         /// </summary>
         public static bool IsActionKeyAbilitySlot(AbilitySlot slot)
         {
-            return slot >= AbilitySlot.ActionKey0 && slot <= AbilitySlot.ActionKey5;
+            return slot >= AbilitySlot.ActionKeyFirst && slot <= AbilitySlot.ActionKeyLast;
         }
+
+#if GAME_VERSION_1_48
+        /// <summary>
+        /// Checks if an <see cref="AbilitySlot"/> is a hotkey slot (F1-F6 bindings).
+        /// </summary>
+        public static bool IsHotkeyAbilitySlot(AbilitySlot abilitySlot)
+        {
+            return abilitySlot >= AbilitySlot.HotkeyFirst && abilitySlot <= AbilitySlot.HotkeyLast;
+        }
+#endif
 
         /// <summary>
         /// Checks if an <see cref="AbilitySlot"/> is a dedicated ability slot (ultimate, travel, etc.).
         /// </summary>
         public static bool IsDedicatedAbilitySlot(AbilitySlot slot)
         {
-            return slot > AbilitySlot.NumActions && slot < AbilitySlot.NumSlotsTotal;
+            return slot >= AbilitySlot.DedicatedFirst && slot <= AbilitySlot.DedicatedLast;
         }
 
         public static AbilitySlotOpValidateResult CheckAbilitySlotRestrictions(PrototypeId abilityProtoRef, AbilitySlot slot)
@@ -7264,7 +7347,7 @@ namespace MHServerEmu.Games.Entities.Avatars
                         PrototypeId mappedPowerRef = GetMappedPowerFromOriginalPower(originalPowerRef);
                         SetTravelPowerOverride(mappedPowerRef);
 
-                        _currentAbilityKeyMapping?.SetAbilityInAbilitySlot(GetTravelPowerRef(), AbilitySlot.TravelPower);
+                        _currentAbilityKeyMapping?.SetAbilityInAbilitySlot(GetTravelPowerRef(), AbilitySlot.DedicatedTravelPower);
                     }
 #endif
 

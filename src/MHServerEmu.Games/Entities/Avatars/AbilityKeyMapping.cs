@@ -14,24 +14,41 @@ namespace MHServerEmu.Games.Entities.Avatars
     public enum AbilitySlot     // See UnrealEngine3\MarvelGame\Config\DefaultInput.ini for reference
     {
         Invalid = -1,
-        PrimaryAction = 0,          // Left Click
-        SecondaryAction = 1,        // Right Click
-        ActionKey0 = 2,             // A
-        ActionKey1 = 3,             // S
-        ActionKey2 = 4,             // D
-        ActionKey3 = 5,             // F
-        ActionKey4 = 6,             // G
-        ActionKey5 = 7,             // H
-        NumActions = 8,             
-        DedicatedHealSlot = 9,      // M
-        DedicatedUltimateSlot = 10, // U
-        DedicatedTeamUpSlot = 11,   // K
-        DedicatedPetTechSlot = 12,  // J
-        TravelPower = 13,           // R
-        NumSlotsTotal = 14,
+        PrimaryAction,          // Left Click
+        SecondaryAction,        // Right Click
+        ActionKey0,             // A
+        ActionKey1,             // S
+        ActionKey2,             // D
+        ActionKey3,             // F
+        ActionKey4,             // G
+        ActionKey5,             // H
+        NumActions,
+#if GAME_VERSION_1_48
+        Hotkey0 = 8,            // F1
+        Hotkey1,                // F2
+        Hotkey2,                // F3
+        Hotkey3,                // F4
+        Hotkey4,                // F5
+        Hotkey5,                // F6
+        Slot14,                 // Dedicated slots start at 15, so there must be something here
+#endif
+        DedicatedHealSlot,      // M
+        DedicatedUltimateSlot,  // U
+        DedicatedTeamUpSlot,    // K
+        DedicatedPetTechSlot,   // J
+        DedicatedTravelPower,   // R
+        NumSlotsTotal,
 
         ActiveFirst = PrimaryAction,
         ActiveLast = ActionKey5,
+        ActionKeyFirst = ActionKey0,
+        ActionKeyLast = ActionKey5,
+#if GAME_VERSION_1_48
+        HotkeyFirst = Hotkey0,
+        HotkeyLast = Hotkey5,
+#endif
+        DedicatedFirst = DedicatedHealSlot,
+        DedicatedLast = DedicatedTravelPower,
     }
 
     /// <summary>
@@ -177,7 +194,7 @@ namespace MHServerEmu.Games.Entities.Avatars
                 case AbilitySlot.DedicatedPetTechSlot:
                 case AbilitySlot.DedicatedTeamUpSlot:
                 case AbilitySlot.DedicatedUltimateSlot:
-                case AbilitySlot.TravelPower:
+                case AbilitySlot.DedicatedTravelPower:
                     // TODO (if we need this)
                     break;
 
@@ -192,6 +209,36 @@ namespace MHServerEmu.Games.Entities.Avatars
 
             return true;
         }
+
+#if GAME_VERSION_1_48
+        public PrototypeId GetAbilityInHotkeySlot(AbilitySlot hotkeySlot)
+        {
+            if (!Verify.IsTrue(Avatar.IsHotkeyAbilitySlot(hotkeySlot))) return PrototypeId.Invalid;
+
+            int index = ConvertSlotToArrayIndex(hotkeySlot);
+            return _hotkeys[index].AbilityProtoRef;
+        }
+#endif
+
+#if GAME_VERSION_1_48
+        public bool SetAbilityInHotkeySlot(PrototypeId abilityProtoRef, AbilitySlot hotkeySlot, AbilitySlot destinationAbilitySlot)
+        {
+            if (!Verify.IsTrue(Avatar.IsHotkeyAbilitySlot(hotkeySlot))) return false;
+
+            if (abilityProtoRef != PrototypeId.Invalid)
+            {
+                if (!Verify.IsTrue(Avatar.IsActiveAbilitySlot(destinationAbilitySlot))) return false;
+            }
+
+            int index = ConvertSlotToArrayIndex(hotkeySlot);
+            _hotkeys[index].AbilityProtoRef = abilityProtoRef;
+            _hotkeys[index].AbilitySlot = destinationAbilitySlot;
+
+            ShouldPersist = true;
+
+            return true;
+        }
+#endif
 
         public void InitDedicatedAbilitySlots(Avatar avatar)
         {
@@ -405,11 +452,16 @@ namespace MHServerEmu.Games.Entities.Avatars
         /// </summary>
         private static int ConvertSlotToArrayIndex(AbilitySlot slot)
         {
-            if (slot < AbilitySlot.ActionKey0)
+            if (slot == AbilitySlot.PrimaryAction || slot == AbilitySlot.SecondaryAction)
                 return (int)slot;
 
-            if (slot < AbilitySlot.NumActions)
-                return (int)slot - 2;
+            if (slot >= AbilitySlot.ActionKeyFirst && slot <= AbilitySlot.ActionKeyLast)
+                return slot - AbilitySlot.ActionKeyFirst;
+
+#if GAME_VERSION_1_48
+            if (slot >= AbilitySlot.HotkeyFirst && slot <= AbilitySlot.HotkeyLast)
+                return slot - AbilitySlot.HotkeyFirst;
+#endif
 
             Verify.IsTrue(false, "Code is calling ConvertSlotToArrayIndex() with a slot enum argument that is not within an array-stored ability slot range!");
             return (int)slot;
