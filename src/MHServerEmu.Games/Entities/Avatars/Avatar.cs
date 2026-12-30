@@ -4716,26 +4716,60 @@ namespace MHServerEmu.Games.Entities.Avatars
             return iteractionStatus != InteractionMethod.None;
         }
 
-        public override bool InInteractRange(WorldEntity interactee, InteractionMethod interaction, bool interactFallbackRange = false)
+#if GAME_VERSION_1_52 || GAME_VERSION_1_53
+        public override int GetInteractRange()
         {
             if (IsUsingGamepadInput)
             {
-                if (IsSingleInteraction(interaction) == false && interaction.HasFlag(InteractionMethod.Throw)) return false;
-                if (IsInWorld == false && interactee.IsInWorld == false) return false;
-                return InGamepadInteractRange(interactee);
-            }
-            return base.InInteractRange(interactee, interaction, interactFallbackRange);
-        }
+                GamepadGlobalsPrototype gamepadGlobals = GameDatabase.GamepadGlobalsPrototype;
+                if (!Verify.IsNotNull(gamepadGlobals)) return 0;
 
-        public bool InGamepadInteractRange(WorldEntity interactee)
+                return gamepadGlobals.GamepadInteractRange;
+            }
+
+            return base.GetInteractRange();
+        }
+#else
+        public override int GetInteractFallbackRange()
+        {
+            if (IsUsingGamepadInput)
+            {
+                ControllerGlobalsPrototype controllerGlobals = GameDatabase.ControllerGlobalsPrototype;
+                if (!Verify.IsNotNull(controllerGlobals)) return 0;
+
+                return controllerGlobals.ControllerInteractFallbackRange;
+            }
+
+            return base.GetInteractFallbackRange();
+        }
+#endif
+
+        public override bool InInteractRange(WorldEntity interactee, InteractionMethod interaction, bool interactFallbackRange = false)
         {
 #if GAME_VERSION_1_52 || GAME_VERSION_1_53
+            if (IsUsingGamepadInput)
+            {
+                if (!Verify.IsTrue(IsSingleInteraction(interaction) || interaction.HasFlag(InteractionMethod.Throw) == false)) return false;
+
+                if (IsInWorld == false || interactee.IsInWorld == false)
+                    return false;
+
+                return InGamepadInteractRange(interactee);
+            }
+
+            return base.InInteractRange(interactee, interaction, interactFallbackRange);
+#else
+            if (!Verify.IsNotNull(interactee)) return false;
+
+            return base.InInteractRange(interactee, interaction, interactFallbackRange || IsUsingGamepadInput);
+#endif
+        }
+
+#if GAME_VERSION_1_52 || GAME_VERSION_1_53
+        public bool InGamepadInteractRange(WorldEntity interactee)
+        {
             GamepadGlobalsPrototype gamepadGlobals = GameDatabase.GamepadGlobalsPrototype;
             if (!Verify.IsNotNull(gamepadGlobals)) return false;
-#else
-            ControllerGlobalsPrototype controllerGlobals = GameDatabase.ControllerGlobalsPrototype;
-            if (!Verify.IsNotNull(controllerGlobals)) return false;
-#endif
 
             if (RegionLocation.Region == null)
                 return false;
@@ -4748,7 +4782,6 @@ namespace MHServerEmu.Games.Entities.Avatars
             float minAngle = Math.Abs(MathHelper.ToDegrees(Vector3.Angle2D(direction, velocity)));
             float distance = Vector3.Distance2D(interacteePosition, avatarPosition);
 
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
             if (distance < Bounds.Radius + gamepadGlobals.GamepadInteractBoundsIncrease)
                 return true;
 
@@ -4763,12 +4796,10 @@ namespace MHServerEmu.Games.Entities.Avatars
                 Vector3? resultNormal = null;
                 return capsuleBound.Sweep(ref interactee.Bounds, Vector3.Zero, velocity, ref timeOfIntersection, ref resultNormal);
             }
-#else
-            // V48_FIXME
-#endif
 
             return false;
         }
+#endif
 
         #endregion
 

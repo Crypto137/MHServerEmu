@@ -172,8 +172,6 @@ namespace MHServerEmu.Games.Entities
         public NaviPoint NavigationInfluencePoint { get => NaviInfluence.Point; }
         public bool DefaultRuntimeVisibility { get => WorldEntityPrototype != null && WorldEntityPrototype.VisibleByDefault; }
         public virtual int Throwability { get => 0; }
-        public virtual int InteractRange { get => GameDatabase.GlobalsPrototype?.InteractRange ?? 0; }
-        public int InteractFallbackRange { get => GameDatabase.GlobalsPrototype?.InteractFallbackRange ?? 0; }
         public bool IsWeaponMissing { get => Properties[PropertyEnum.WeaponMissing]; }
         public bool IsGlobalEventVendor { get => GetVendorGlobalEvent() != PrototypeId.Invalid; }
         public bool IsHighFlying { get => Locomotor?.IsHighFlying ?? false; }
@@ -3240,33 +3238,56 @@ namespace MHServerEmu.Games.Entities
 
         #region Interaction
 
+        public virtual int GetInteractRange()
+        {
+            GlobalsPrototype globalsProto = GameDatabase.GlobalsPrototype;
+            if (!Verify.IsNotNull(globalsProto)) return 0;
+
+            return globalsProto.InteractRange;
+        }
+
+        public virtual int GetInteractFallbackRange()
+        {
+            GlobalsPrototype globalsProto = GameDatabase.GlobalsPrototype;
+            if (!Verify.IsNotNull(globalsProto)) return 0;
+
+            return globalsProto.InteractFallbackRange;
+        }
+
         public virtual bool InInteractRange(WorldEntity interactee, InteractionMethod interaction, bool interactFallbackRange = false)
         {
-            if (IsSingleInteraction(interaction) == false && interaction.HasFlag(InteractionMethod.Throw)) return false;
+            if (!Verify.IsNotNull(interactee)) return false;
 
-            if (IsInWorld == false || interactee.IsInWorld == false) return false;
+            if (!Verify.IsTrue(IsSingleInteraction(interaction) || interaction.HasFlag(InteractionMethod.Throw) == false)) return false;
+
+            if (IsInWorld == false || interactee.IsInWorld == false)
+                return false;
 
             float checkRange;
-            float interactRange = InteractRange;
+            float interactRange = GetInteractRange();
 
             if (interaction == InteractionMethod.Throw)
-                if (Prototype is AgentPrototype agentProto) interactRange = agentProto.InteractRangeThrow;
+            {
+                AgentPrototype agentProto = Prototype as AgentPrototype;
+                if (Verify.IsNotNull(agentProto))
+                    interactRange = agentProto.InteractRangeThrow;
+            }
 
-            var worldEntityProto = WorldEntityPrototype;
-            if (worldEntityProto == null) return false;
+            WorldEntityPrototype worldEntityProto = WorldEntityPrototype;
+            if (!Verify.IsNotNull(worldEntityProto)) return false;
 
-            var interacteeWorldEntityProto = interactee.WorldEntityPrototype;
-            if (interacteeWorldEntityProto == null) return false;
+            WorldEntityPrototype interacteeWorldEntityProto = interactee.WorldEntityPrototype;
+            if (!Verify.IsNotNull(interacteeWorldEntityProto)) return false;
 
             if (interacteeWorldEntityProto.InteractIgnoreBoundsForDistance == false)
                 checkRange = Bounds.Radius + interactee.Bounds.Radius + interactRange + worldEntityProto.InteractRangeBonus + interacteeWorldEntityProto.InteractRangeBonus;
             else
                 checkRange = interactRange;
 
-            if (checkRange <= 0f) return false;
+            Verify.IsTrue(checkRange > 0f);
 
             if (interactFallbackRange)
-                checkRange += InteractFallbackRange;
+                checkRange += GetInteractFallbackRange();
 
             float checkRangeSq = checkRange * checkRange;
             float rangeSq = Vector3.DistanceSquared2D(interactee.RegionLocation.Position, _regionLocation.Position);
