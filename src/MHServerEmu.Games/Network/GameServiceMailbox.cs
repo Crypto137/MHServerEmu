@@ -74,11 +74,11 @@ namespace MHServerEmu.Games.Network
                 case ServiceMessage.PartyMemberInfoServerUpdate partyMemberInfoServerUpdate:
                     OnPartyMemberInfoServerUpdate(partyMemberInfoServerUpdate);
                     break;
+#endif
 
                 case ServiceMessage.PartyKickGracePeriod partyKickGracePeriod:
                     OnPartyKickGracePeriod(partyKickGracePeriod);
                     break;
-#endif
 
                 case ServiceMessage.GuildMessageToServer guildMessageToServer:
                     OnGuildMessageToServer(guildMessageToServer);
@@ -249,6 +249,7 @@ namespace MHServerEmu.Games.Network
 
             Game.PartyManager.OnPartyMemberInfoServerUpdate(playerDbId, groupId, memberDbId, memberEvent, memberInfo);
         }
+#endif
 
         private void OnPartyKickGracePeriod(in ServiceMessage.PartyKickGracePeriod partyKickGracePeriod)
         {
@@ -258,7 +259,6 @@ namespace MHServerEmu.Games.Network
                 .SetLeaveReason(partyKickGracePeriod.LeaveReason)
                 .Build());
         }
-#endif
 
         private void OnGuildMessageToServer(in ServiceMessage.GuildMessageToServer guildMessageToServer)
         {
