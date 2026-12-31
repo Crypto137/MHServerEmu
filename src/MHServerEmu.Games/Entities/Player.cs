@@ -2634,12 +2634,13 @@ namespace MHServerEmu.Games.Entities
             if (party.IsLeader(this) == false)
                 return;
 
-            PartyOperationPayload request = PartyOperationPayload.CreateBuilder()
-                .SetRequestingPlayerDbId(DatabaseUniqueId)
-                .SetRequestingPlayerName(GetName())
-                .SetOperation(GroupingOperationType.eGOP_ChangeDifficulty)
-                .SetDifficultyTierProtoId((ulong)difficultyTierProtoRef)
-                .Build();
+            PartyApi.PartyOperationPayload request = new()
+            {
+                RequestingPlayerDbId = DatabaseUniqueId,
+                RequestingPlayerName = GetName(),
+                Operation = PartyApi.GroupingOperationType.eGOP_ChangeDifficulty,
+                DifficultyTierProtoId = (ulong)difficultyTierProtoRef,
+            };
 
             ServiceMessage.PartyOperationRequest message = new(request);
             ServerManager.Instance.SendMessageToService(GameServiceType.PlayerManager, message);

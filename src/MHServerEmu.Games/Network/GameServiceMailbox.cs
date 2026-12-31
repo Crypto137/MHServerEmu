@@ -224,8 +224,8 @@ namespace MHServerEmu.Games.Network
         private void OnPartyOperationRequestServerResult(in ServiceMessage.PartyOperationRequestServerResult partyOperationRequestServerResult)
         {
             ulong playerDbId = partyOperationRequestServerResult.PlayerDbId;
-            PartyOperationPayload request = partyOperationRequestServerResult.Request;
-            GroupingOperationResult result = partyOperationRequestServerResult.Result;
+            PartyApi.PartyOperationPayload request = partyOperationRequestServerResult.Request;
+            PartyApi.GroupingOperationResult result = partyOperationRequestServerResult.Result;
 
             Game.PartyManager.OnPartyOperationRequestServerResult(playerDbId, request, result);
         }

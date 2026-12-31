@@ -258,18 +258,16 @@ namespace MHServerEmu.PlayerManagement.Social
                 if (player.CurrentGame == null)
                     continue;
 
-                // V48_FIXME
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
-                var request = PartyOperationPayload.CreateBuilder()
-                    .SetRequestingPlayerDbId(player.PlayerDbId)
-                    .SetRequestingPlayerName(player.PlayerName)
-                    .SetOperation(GroupingOperationType.eGOP_ServerNotification)
-                    .Build();
+                PartyApi.PartyOperationPayload request = new()
+                {
+                    RequestingPlayerDbId = player.PlayerDbId,
+                    RequestingPlayerName = player.PlayerName,
+                    Operation = PartyApi.GroupingOperationType.eGOP_ServerNotification,
+                };
 
                 ServiceMessage.PartyOperationRequestServerResult message = new(player.CurrentGame.Id, player.PlayerDbId,
-                    request, GroupingOperationResult.eGOPR_PendingPartyDisbanded);
+                    request, PartyApi.GroupingOperationResult.eGOPR_PendingPartyDisbanded);
                 ServerManager.Instance.SendMessageToService(GameServiceType.GameInstance, message);
-#endif
             }
 
             _pendingMembers.Clear();

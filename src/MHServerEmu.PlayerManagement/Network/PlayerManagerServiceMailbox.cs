@@ -367,11 +367,11 @@ namespace MHServerEmu.PlayerManagement.Network
         // V48_FIXME
         private void OnPartyOperationRequest(in ServiceMessage.PartyOperationRequest partyOperationRequest)
         {
-            PartyOperationPayload request = partyOperationRequest.Request;
+            PartyApi.PartyOperationPayload request = partyOperationRequest.Request;
 
             using var playersToNotifyHandle = HashSetPool<PlayerHandle>.Get(out HashSet<PlayerHandle> playersToNotify);
 
-            GroupingOperationResult result = _playerManager.PartyManager.DoPartyOperation(ref request, playersToNotify);
+            PartyApi.GroupingOperationResult result = _playerManager.PartyManager.DoPartyOperation(ref request, playersToNotify);
 
             if (!Verify.IsTrue(playersToNotify.Count != 0)) return;
 

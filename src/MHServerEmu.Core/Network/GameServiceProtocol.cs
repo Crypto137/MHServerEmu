@@ -354,16 +354,13 @@ namespace MHServerEmu.Core.Network
             }
         }
 
-#if !GAME_VERSION_1_48
-        // V48_FIXME
-
         /// <summary>
         /// [Game -> PlayerManager] Forwards a party operation request received from a client to the player manager.
         /// </summary>
-        public readonly struct PartyOperationRequest(PartyOperationPayload request)
+        public readonly struct PartyOperationRequest(in PartyApi.PartyOperationPayload request)
             : IGameServiceMessage
         {
-            public readonly PartyOperationPayload Request = request;
+            public readonly PartyApi.PartyOperationPayload Request = request;
         }
 
         /// <summary>
@@ -381,14 +378,17 @@ namespace MHServerEmu.Core.Network
         /// <summary>
         /// [PlayerManager -> Game] Contains a response to a forwarded party operation request.
         /// </summary>
-        public readonly struct PartyOperationRequestServerResult(ulong gameId, ulong playerDbId, PartyOperationPayload request, GroupingOperationResult result)
+        public readonly struct PartyOperationRequestServerResult(ulong gameId, ulong playerDbId, PartyApi.PartyOperationPayload request, PartyApi.GroupingOperationResult result)
             : IGameServiceMessage
         {
             public readonly ulong GameId = gameId;
             public readonly ulong PlayerDbId = playerDbId;
-            public readonly PartyOperationPayload Request = request;
-            public readonly GroupingOperationResult Result = result;
+            public readonly PartyApi.PartyOperationPayload Request = request;
+            public readonly PartyApi.GroupingOperationResult Result = result;
         }
+
+#if !GAME_VERSION_1_48
+        // V48_FIXME
 
         /// <summary>
         /// [PlayerManager -> Game] Updates the state of a party in a game instance.

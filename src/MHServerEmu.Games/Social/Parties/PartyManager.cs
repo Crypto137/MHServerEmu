@@ -32,90 +32,89 @@ namespace MHServerEmu.Games.Social.Parties
 
 #if GAME_VERSION_1_52 || GAME_VERSION_1_53
         // V48_FIXME
-        public void OnClientPartyOperationRequest(Player player, PartyOperationPayload request)
+        public void OnClientPartyOperationRequest(Player player, in PartyApi.PartyOperationPayload request)
         {
             Party party = player.GetParty();
 
             switch (request.Operation)
             {
-                case GroupingOperationType.eGOP_InvitePlayer:
+                case PartyApi.GroupingOperationType.eGOP_InvitePlayer:
                     if (player.CanFormParty() == false)
                     {
-                        SendOperationResultToClient(player, request, GroupingOperationResult.eGOPR_SystemError);
+                        SendOperationResultToClient(player, request, PartyApi.GroupingOperationResult.eGOPR_SystemError);
                         return;
                     }
 
                     SendOperationRequestToPlayerManager(request);
                     break;
 
-                case GroupingOperationType.eGOP_AcceptInvite:
-                case GroupingOperationType.eGOP_DeclineInvite:
-                case GroupingOperationType.eGOP_LeaveParty:
+                case PartyApi.GroupingOperationType.eGOP_AcceptInvite:
+                case PartyApi.GroupingOperationType.eGOP_DeclineInvite:
+                case PartyApi.GroupingOperationType.eGOP_LeaveParty:
                     // No extra validation required here.
                     SendOperationRequestToPlayerManager(request);
                     break;
 
-                case GroupingOperationType.eGOP_DisbandParty:
-                case GroupingOperationType.eGOP_KickPlayer:
-                case GroupingOperationType.eGOP_ChangeLeader:
-                case GroupingOperationType.eGOP_ConvertToRaid:
-                case GroupingOperationType.eGOP_ConvertToParty:
+                case PartyApi.GroupingOperationType.eGOP_DisbandParty:
+                case PartyApi.GroupingOperationType.eGOP_KickPlayer:
+                case PartyApi.GroupingOperationType.eGOP_ChangeLeader:
+                case PartyApi.GroupingOperationType.eGOP_ConvertToRaid:
+                case PartyApi.GroupingOperationType.eGOP_ConvertToParty:
                     // Need to be a party leader for these.
                     if (player.IsPartyLeader() == false)
                     {
-                        SendOperationResultToClient(player, request, GroupingOperationResult.eGOPR_NotLeader);
+                        SendOperationResultToClient(player, request, PartyApi.GroupingOperationResult.eGOPR_NotLeader);
                         return;
                     }
 
                     SendOperationRequestToPlayerManager(request);
                     break;
 
-                case GroupingOperationType.eGOP_ConvertToRaidAccept:
+                case PartyApi.GroupingOperationType.eGOP_ConvertToRaidAccept:
                     if (party != null)
                         player.BeginTeleportToPartyMember(party.LeaderId);
                     break;
 
-                case GroupingOperationType.eGOP_ConvertToRaidDecline:
+                case PartyApi.GroupingOperationType.eGOP_ConvertToRaidDecline:
                     // Boot this ungrateful player from the party for refusing to comply with the benevolent leader's demands.
-                    PartyOperationPayload leaveRequest = PartyOperationPayload.CreateBuilder()
-                        .MergeFrom(request)
-                        .SetOperation(GroupingOperationType.eGOP_LeaveParty)
-                        .Build();
+                    PartyApi.PartyOperationPayload leaveRequest = request;
+                    leaveRequest.Operation = PartyApi.GroupingOperationType.eGOP_LeaveParty;
                     SendOperationRequestToPlayerManager(leaveRequest);
                     break;
 
                 default:
                     Verify.IsTrue(false, $"Unhandled operation {request.Operation} from player {player}");
-                    SendOperationResultToClient(player, request, GroupingOperationResult.eGOPR_SystemError);
+                    SendOperationResultToClient(player, request, PartyApi.GroupingOperationResult.eGOPR_SystemError);
                     break;
             }
         }
 
-        public void OnPartyOperationRequestServerResult(ulong playerDbId, PartyOperationPayload request, GroupingOperationResult result)
+        public void OnPartyOperationRequestServerResult(ulong playerDbId, in PartyApi.PartyOperationPayload request, PartyApi.GroupingOperationResult result)
         {
             Player player = Game.EntityManager.GetEntityByDbGuid<Player>(playerDbId);
             if (!Verify.IsNotNull(player)) return;
 
             switch (request.Operation)
             {
-                case GroupingOperationType.eGOP_InvitePlayer:
+                case PartyApi.GroupingOperationType.eGOP_InvitePlayer:
                     // Automatically decline invites from ignored players.
                     CommunityMember member = player.Community.GetMember(request.RequestingPlayerDbId);
                     if (member != null && member.IsIgnored())
                     {
-                        PartyOperationPayload declineRequest = PartyOperationPayload.CreateBuilder()
-                            .SetRequestingPlayerDbId(playerDbId)
-                            .SetRequestingPlayerName(player.GetName())
-                            .SetOperation(GroupingOperationType.eGOP_DeclineInvite)
-                            .SetDifficultyTierProtoId(request.DifficultyTierProtoId)
-                            .Build();
+                        PartyApi.PartyOperationPayload declineRequest = new()
+                        {
+                            RequestingPlayerDbId = playerDbId,
+                            RequestingPlayerName = player.GetName(),
+                            Operation = PartyApi.GroupingOperationType.eGOP_DeclineInvite,
+                            DifficultyTierProtoId = request.DifficultyTierProtoId,
+                        };
 
                         SendOperationRequestToPlayerManager(declineRequest);
                         return;
                     }
                     break;
 
-                case GroupingOperationType.eGOP_DeclineInvite:
+                case PartyApi.GroupingOperationType.eGOP_DeclineInvite:
                     // The client interprets decline requests as if they are coming from the target player,
                     // so don't forward this back to the declining player.
                     if (request.RequestingPlayerDbId == player.DatabaseUniqueId)
@@ -246,19 +245,19 @@ namespace MHServerEmu.Games.Social.Parties
 
 #if GAME_VERSION_1_52 || GAME_VERSION_1_53
         // V48_FIXME
-        private static void SendOperationRequestToPlayerManager(PartyOperationPayload request)
+        private static void SendOperationRequestToPlayerManager(in PartyApi.PartyOperationPayload request)
         {
             ServiceMessage.PartyOperationRequest message = new(request);
             ServerManager.Instance.SendMessageToService(GameServiceType.PlayerManager, message);
         }
 
-        private static void SendOperationResultToClient(Player player, PartyOperationPayload request, GroupingOperationResult result)
+        private static void SendOperationResultToClient(Player player, in PartyApi.PartyOperationPayload request, PartyApi.GroupingOperationResult result)
         {
             if (!Verify.IsNotNull(player)) return;
 
             PartyOperationRequestClientResult message = PartyOperationRequestClientResult.CreateBuilder()
-                .SetRequest(request)
-                .SetResult(result)
+                .SetRequest(request.ToProtobuf())
+                .SetResult((Gazillion.GroupingOperationResult)result)
                 .Build();
 
             player.SendMessage(message);

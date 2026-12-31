@@ -2670,7 +2670,9 @@ namespace MHServerEmu.Games.Network
             ulong requestingPlayerDbId = partyOperationRequest.Payload.RequestingPlayerDbId;
             if (!Verify.IsTrue(requestingPlayerDbId == Player.DatabaseUniqueId)) return;
 
-            Game.PartyManager.OnClientPartyOperationRequest(Player, partyOperationRequest.Payload);
+            // Convert the payload into our version-agnostic structure.
+            PartyApi.PartyOperationPayload payload = new(partyOperationRequest.Payload);
+            Game.PartyManager.OnClientPartyOperationRequest(Player, payload);
         }
 #endif
 
