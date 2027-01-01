@@ -1,6 +1,7 @@
 ﻿using MHServerEmu.Core.Extensions;
 using MHServerEmu.Core.Helpers;
 using MHServerEmu.Core.Logging;
+using MHServerEmu.Core.Network;
 using MHServerEmu.Core.VectorMath;
 using MHServerEmu.Games.Entities;
 using MHServerEmu.Games.Entities.Avatars;
@@ -45,29 +46,30 @@ namespace MHServerEmu.Games.Social.Parties
             return _members.GetEnumerator();
         }
 
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
-        // V48_FIXME
-        public void SetFromMessage(Gazillion.PartyInfo protobuf)
+        public void SetFromMessage(in PartyApi.PartyInfo message)
         {
-            LeaderId = protobuf.LeaderDbId;
-            Type = protobuf.Type;
-            DifficultyTierProtoRef = (PrototypeId)protobuf.DifficultyTierProtoId;
+            LeaderId = message.LeaderDbId;
+            Type = message.Type;
+            DifficultyTierProtoRef = (PrototypeId)message.DifficultyTierProtoId;
             // groupPSNSessionId
 
-            for (int i = 0; i < protobuf.MembersCount; i++)
-                AddMember(protobuf.MembersList[i]);
+            if (message.Members != null)
+            {
+                foreach (PartyApi.PartyMemberInfo memberInfo in message.Members)
+                    AddMember(memberInfo);
+            }
         }
 
-        public bool AddMember(Gazillion.PartyMemberInfo protobuf)
+        public bool AddMember(in PartyApi.PartyMemberInfo message)
         {
-            ulong playerDbId = protobuf.PlayerDbId;
+            ulong playerDbId = message.PlayerDbId;
             if (!Verify.IsTrue(playerDbId != 0)) return false;
 
             if (GetMemberInfo(playerDbId) != null)
-                return UpdateMember(protobuf);
+                return UpdateMember(message);
 
             PartyMemberInfo memberInfo = new();
-            memberInfo.SetFromMsg(protobuf);
+            memberInfo.SetFromMsg(message);
 
             Logger.Info($"Adding new party member. newMember={memberInfo}, party={this}");
 
@@ -82,7 +84,6 @@ namespace MHServerEmu.Games.Social.Parties
 
             return true;
         }
-#endif
 
         public bool RemoveMember(ulong memberId, Gazillion.GroupLeaveReason reason)
         {
@@ -105,22 +106,19 @@ namespace MHServerEmu.Games.Social.Parties
             return true;
         }
 
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
-        // V48_FIXME
-        public bool UpdateMember(Gazillion.PartyMemberInfo protobuf)
+        public bool UpdateMember(in PartyApi.PartyMemberInfo message)
         {
-            ulong playerDbId = protobuf.PlayerDbId;
+            ulong playerDbId = message.PlayerDbId;
 
             if (_members.TryGetValue(playerDbId, out PartyMemberInfo memberInfo) == false)
                 return false;
 
-            memberInfo.SetFromMsg(protobuf);
+            memberInfo.SetFromMsg(message);
 
             UpdateBoostCounts();
 
             return true;
         }
-#endif
 
         public PartyMemberInfo GetMemberInfo(ulong memberId)
         {

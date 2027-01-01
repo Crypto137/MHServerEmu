@@ -27,8 +27,6 @@ namespace MHServerEmu.PlayerManagement.Social
 
         public void OnPlayerRegionTransferFinished(PlayerHandle player)
         {
-            // V48_FIXME
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
             // The client "loses" pending party invites on region change, so just cancel it here as well.
             // This won't do anything if there isn't an actual pending invite.
             CancelPartyInvite(player);
@@ -44,7 +42,6 @@ namespace MHServerEmu.PlayerManagement.Social
                 ServiceMessage.PartyInfoServerUpdate message = new(player.CurrentGame.Id, player.PlayerDbId, 0, null);
                 ServerManager.Instance.SendMessageToService(GameServiceType.GameInstance, message);
             }
-#endif
         }
 
         public void OnPlayerRemoved(PlayerHandle player)
@@ -57,8 +54,6 @@ namespace MHServerEmu.PlayerManagement.Social
 #endif
         }
 
-        // V48_FIXME
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
         public PartyApi.GroupingOperationResult DoPartyOperation(ref PartyApi.PartyOperationPayload request, HashSet<PlayerHandle> playersToNotify)
         {
             PartyApi.GroupingOperationResult result = PartyApi.GroupingOperationResult.eGOPR_SystemError;
@@ -138,10 +133,12 @@ namespace MHServerEmu.PlayerManagement.Social
                     result = DoPartyOperationConvertToParty(requestingPlayer);
                     break;
 
+#if GAME_VERSION_1_52 || GAME_VERSION_1_53
                 case PartyApi.GroupingOperationType.eGOP_ChangeDifficulty:
                     requestingPlayer.CurrentParty?.GetMembers(playersToNotify);
                     result = DoPartyOperationChangeDifficulty(requestingPlayer, difficultyTierProtoRef);
                     break;
+#endif
 
                 default:
                     Verify.IsTrue(false, $"Unhandled party operation {request.Operation}");
@@ -150,7 +147,6 @@ namespace MHServerEmu.PlayerManagement.Social
 
             return result;
         }
-#endif
 
         #region Operations
 

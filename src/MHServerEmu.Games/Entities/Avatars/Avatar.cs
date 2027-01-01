@@ -8107,7 +8107,6 @@ namespace MHServerEmu.Games.Entities.Avatars
 
         public bool SyncPartyBoostConditions()
         {
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
             Player player = GetOwnerOfType<Player>();
             if (!Verify.IsNotNull(player)) return false;
 
@@ -8129,8 +8128,7 @@ namespace MHServerEmu.Games.Entities.Avatars
             // Even if there are no party boosts currently, notify anyway to clear the conditions that may have previously been applied.
             ServiceMessage.PartyBoostUpdate message = new(player.DatabaseUniqueId, boosts);
             ServerManager.Instance.SendMessageToService(GameServiceType.PlayerManager, message);
-#endif
-            // V48_FIXME
+
             return true;
         }
 

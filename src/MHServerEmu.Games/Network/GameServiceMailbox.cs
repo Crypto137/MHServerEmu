@@ -61,8 +61,6 @@ namespace MHServerEmu.Games.Network
                     OnCommunityBroadcastBatch(communityBroadcastBatch);
                     break;
 
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
-                // V48_FIXME
                 case ServiceMessage.PartyOperationRequestServerResult partyOperationRequestServerResult:
                     OnPartyOperationRequestServerResult(partyOperationRequestServerResult);
                     break;
@@ -74,7 +72,6 @@ namespace MHServerEmu.Games.Network
                 case ServiceMessage.PartyMemberInfoServerUpdate partyMemberInfoServerUpdate:
                     OnPartyMemberInfoServerUpdate(partyMemberInfoServerUpdate);
                     break;
-#endif
 
                 case ServiceMessage.PartyKickGracePeriod partyKickGracePeriod:
                     OnPartyKickGracePeriod(partyKickGracePeriod);
@@ -219,8 +216,6 @@ namespace MHServerEmu.Games.Network
             }
         }
 
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
-        // V48_FIXME
         private void OnPartyOperationRequestServerResult(in ServiceMessage.PartyOperationRequestServerResult partyOperationRequestServerResult)
         {
             ulong playerDbId = partyOperationRequestServerResult.PlayerDbId;
@@ -234,7 +229,7 @@ namespace MHServerEmu.Games.Network
         {
             ulong playerDbId = partyInfoServerUpdate.PlayerDbId;
             ulong groupId = partyInfoServerUpdate.GroupId;
-            PartyInfo partyInfo = partyInfoServerUpdate.PartyInfo;
+            PartyApi.PartyInfo? partyInfo = partyInfoServerUpdate.PartyInfo;
 
             Game.PartyManager.OnPartyInfoServerUpdate(playerDbId, groupId, partyInfo);
         }
@@ -244,12 +239,11 @@ namespace MHServerEmu.Games.Network
             ulong playerDbId = partyMemberInfoServerUpdate.PlayerDbId;
             ulong groupId = partyMemberInfoServerUpdate.GroupId;
             ulong memberDbId = partyMemberInfoServerUpdate.MemberDbId;
-            PartyMemberEvent memberEvent = partyMemberInfoServerUpdate.MemberEvent;
-            PartyMemberInfo memberInfo = partyMemberInfoServerUpdate.MemberInfo;
+            PartyApi.PartyMemberEvent memberEvent = partyMemberInfoServerUpdate.MemberEvent;
+            PartyApi.PartyMemberInfo? memberInfo = partyMemberInfoServerUpdate.MemberInfo;
 
             Game.PartyManager.OnPartyMemberInfoServerUpdate(playerDbId, groupId, memberDbId, memberEvent, memberInfo);
         }
-#endif
 
         private void OnPartyKickGracePeriod(in ServiceMessage.PartyKickGracePeriod partyKickGracePeriod)
         {

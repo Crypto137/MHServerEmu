@@ -1,4 +1,5 @@
 ﻿using MHServerEmu.Core.Logging;
+using MHServerEmu.Core.Network;
 using MHServerEmu.Games.GameData;
 
 namespace MHServerEmu.Games.Social.Parties
@@ -21,26 +22,26 @@ namespace MHServerEmu.Games.Social.Parties
             return $"{PlayerName}, PlayerDbGuid=0x{PlayerDbId:X}";
         }
 
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
-        // V48_FIXME
-        public void SetFromMsg(Gazillion.PartyMemberInfo protobuf)
+        public void SetFromMsg(in PartyApi.PartyMemberInfo message)
         {
-            PlayerDbId = protobuf.PlayerDbId;
-            PlayerName = protobuf.PlayerName;
-            ConsoleAccountId = protobuf.HasConsoleAccountId ? protobuf.ConsoleAccountId : 0;
-            SecondaryConsoleAccountId = protobuf.HasSecondaryConsoleAccountId ? protobuf.SecondaryConsoleAccountId : 0;
-            SecondaryPlayerName = protobuf.HasSecondaryPlayerName ? protobuf.SecondaryPlayerName : string.Empty;
+            PlayerDbId = message.PlayerDbId;
+            PlayerName = message.PlayerName;
+            ConsoleAccountId = message.ConsoleAccountId != null ? message.ConsoleAccountId.Value : 0;
+            SecondaryConsoleAccountId = message.SecondaryConsoleAccountId != null ? message.SecondaryConsoleAccountId.Value : 0;
+            SecondaryPlayerName = message.SecondaryPlayerName != null ? message.SecondaryPlayerName : string.Empty;
 
             Boosts.Clear();
-            for (int i = 0; i < protobuf.BoostsCount; i++)
+            if (message.Boosts != null)
             {
-                PrototypeId boostRef = GameDatabase.GetDataRefByPrototypeGuid((PrototypeGuid)protobuf.BoostsList[i]);
-                if (!Verify.IsTrue(boostRef != PrototypeId.Invalid))
-                    continue;
+                foreach (ulong boostGuid in message.Boosts)
+                {
+                    PrototypeId boostRef = GameDatabase.GetDataRefByPrototypeGuid((PrototypeGuid)boostGuid);
+                    if (!Verify.IsTrue(boostRef != PrototypeId.Invalid))
+                        continue;
 
-                Boosts.Add(boostRef);
+                    Boosts.Add(boostRef);
+                }
             }
         }
-#endif
     }
 }

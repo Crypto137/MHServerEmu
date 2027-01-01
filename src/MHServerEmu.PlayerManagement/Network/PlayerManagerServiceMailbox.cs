@@ -93,8 +93,6 @@ namespace MHServerEmu.PlayerManagement.Network
                     OnCommunityStatusRequest(communityStatusRequest);
                     break;
 
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
-                // V48_FIXME
                 case ServiceMessage.PartyOperationRequest partyOperationRequest:
                     OnPartyOperationRequest(partyOperationRequest);
                     break;
@@ -102,7 +100,6 @@ namespace MHServerEmu.PlayerManagement.Network
                 case ServiceMessage.PartyBoostUpdate partyBoostUpdate:
                     OnPartyBoostUpdate(partyBoostUpdate);
                     break;
-#endif
 
                 case ServiceMessage.GuildMessageToPlayerManager guildMessageFromGame:
                     OnGuildMessageFromGame(guildMessageFromGame);
@@ -363,8 +360,6 @@ namespace MHServerEmu.PlayerManagement.Network
             _playerManager.CommunityRegistry.RequestMemberBroadcast(gameId, playerDbId, members);
         }
 
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
-        // V48_FIXME
         private void OnPartyOperationRequest(in ServiceMessage.PartyOperationRequest partyOperationRequest)
         {
             PartyApi.PartyOperationPayload request = partyOperationRequest.Request;
@@ -400,7 +395,6 @@ namespace MHServerEmu.PlayerManagement.Network
             player.SetPartyBoosts(boosts);
             player.CurrentParty?.UpdateMember(player);
         }
-#endif
 
         private void OnGuildMessageFromGame(in ServiceMessage.GuildMessageToPlayerManager guildMessageFromGame)
         {

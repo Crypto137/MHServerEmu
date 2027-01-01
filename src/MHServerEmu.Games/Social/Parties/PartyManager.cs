@@ -30,8 +30,6 @@ namespace MHServerEmu.Games.Social.Parties
             return party;
         }
 
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
-        // V48_FIXME
         public void OnClientPartyOperationRequest(Player player, in PartyApi.PartyOperationPayload request)
         {
             Party party = player.GetParty();
@@ -125,26 +123,30 @@ namespace MHServerEmu.Games.Social.Parties
             SendOperationResultToClient(player, request, result);
         }
 
-        public void OnPartyInfoServerUpdate(ulong playerDbId, ulong groupId, PartyInfo partyInfo)
+        public void OnPartyInfoServerUpdate(ulong playerDbId, ulong groupId, in PartyApi.PartyInfo? partyInfo)
         {
             if (partyInfo != null)
-                CreateOrUpdateParty(partyInfo);
+                CreateOrUpdateParty(partyInfo.Value);
 
             // Relay update to the player
             Player player = Game.EntityManager.GetEntityByDbGuid<Player>(playerDbId);
             if (player != null)
             {
+#if GAME_VERSION_1_52 || GAME_VERSION_1_52
                 var clientUpdate = PartyInfoClientUpdate.CreateBuilder()
                     .SetGroupId(groupId);
 
                 if (partyInfo != null)
-                    clientUpdate.SetPartyInfo(partyInfo);
+                    clientUpdate.SetPartyInfo(partyInfo.Value.ToProtobuf());
 
                 player.SendMessage(clientUpdate.Build());
+#else
+                // V48_FIXME
+#endif
             }
         }
 
-        public void OnPartyMemberInfoServerUpdate(ulong playerDbId, ulong groupId, ulong memberDbId, PartyMemberEvent memberEvent, Gazillion.PartyMemberInfo memberInfo)
+        public void OnPartyMemberInfoServerUpdate(ulong playerDbId, ulong groupId, ulong memberDbId, PartyApi.PartyMemberEvent memberEvent, in PartyApi.PartyMemberInfo? memberInfo)
         {
             // Update local party
             Party party = GetParty(groupId);
@@ -152,16 +154,16 @@ namespace MHServerEmu.Games.Social.Parties
             {
                 switch (memberEvent)
                 {
-                    case PartyMemberEvent.ePME_Add:
-                        party.AddMember(memberInfo);
+                    case PartyApi.PartyMemberEvent.ePME_Add:
+                        party.AddMember(memberInfo.Value);
                         break;
 
-                    case PartyMemberEvent.ePME_Remove:
+                    case PartyApi.PartyMemberEvent.ePME_Remove:
                         party.RemoveMember(memberDbId, GroupLeaveReason.GROUP_LEAVE_REASON_LEFT);
                         break;
 
-                    case PartyMemberEvent.ePME_Update:
-                        party.UpdateMember(memberInfo);
+                    case PartyApi.PartyMemberEvent.ePME_Update:
+                        party.UpdateMember(memberInfo.Value);
                         break;
                 }
 
@@ -172,18 +174,21 @@ namespace MHServerEmu.Games.Social.Parties
             Player player = Game.EntityManager.GetEntityByDbGuid<Player>(playerDbId);
             if (player != null)
             {
+#if GAME_VERSION_1_52 || GAME_VERSION_1_52
                 var clientUpdate = PartyMemberInfoClientUpdate.CreateBuilder()
                     .SetGroupId(groupId)
                     .SetMemberDbGuid(memberDbId)
-                    .SetMemberEvent(memberEvent);
+                    .SetMemberEvent((Gazillion.PartyMemberEvent)memberEvent);
 
                 if (memberInfo != null)
-                    clientUpdate.SetMemberInfo(memberInfo);
+                    clientUpdate.SetMemberInfo(memberInfo.Value.ToProtobuf());
 
                 player.SendMessage(clientUpdate.Build());
+#else
+                // V48_FIXME
+#endif
             }
         }
-#endif
 
         public void OnPlayerEnteredRegion(Player player)
         {
@@ -204,9 +209,7 @@ namespace MHServerEmu.Games.Social.Parties
                 TryCleanUpParty(partyId);
         }
 
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
-        // V48_FIXME
-        private Party CreateOrUpdateParty(PartyInfo partyInfo)
+        private Party CreateOrUpdateParty(in PartyApi.PartyInfo partyInfo)
         {
             ulong partyId = partyInfo.GroupId;
 
@@ -221,7 +224,6 @@ namespace MHServerEmu.Games.Social.Parties
 
             return localParty;
         }
-#endif
 
         private void TryCleanUpParty(ulong partyId)
         {
@@ -243,8 +245,6 @@ namespace MHServerEmu.Games.Social.Parties
             Logger.Info($"Removed party 0x{partyId:X} from game 0x{Game.Id:X}");
         }
 
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
-        // V48_FIXME
         private static void SendOperationRequestToPlayerManager(in PartyApi.PartyOperationPayload request)
         {
             ServiceMessage.PartyOperationRequest message = new(request);
@@ -255,13 +255,16 @@ namespace MHServerEmu.Games.Social.Parties
         {
             if (!Verify.IsNotNull(player)) return;
 
+#if GAME_VERSION_1_52 || GAME_VERSION_1_52
             PartyOperationRequestClientResult message = PartyOperationRequestClientResult.CreateBuilder()
                 .SetRequest(request.ToProtobuf())
                 .SetResult((Gazillion.GroupingOperationResult)result)
                 .Build();
 
             player.SendMessage(message);
-        }
+#else
+            // V48_FIXME
 #endif
+        }
     }
 }

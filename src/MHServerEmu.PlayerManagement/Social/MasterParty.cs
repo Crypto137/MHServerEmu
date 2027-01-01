@@ -91,11 +91,8 @@ namespace MHServerEmu.PlayerManagement.Social
 
             if (_members.Contains(player) == false)
             {
-                // V48_FIXME
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
                 // Send update to existing players (the player we are adding will get this in the party info sync below)
-                SendPartyMemberInfoUpdate(player, PartyMemberEvent.ePME_Add, _members);
-#endif
+                SendPartyMemberInfoUpdate(player, PartyApi.PartyMemberEvent.ePME_Add, _members);
 
                 _pendingMembers.Remove(player);
                 player.PendingParty = null;
@@ -120,11 +117,8 @@ namespace MHServerEmu.PlayerManagement.Social
         {
             if (!Verify.IsNotNull(player)) return false; 
 
-            // V48_FIXME
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
             // Send this before removing so that the player we are removing gets the message as well.
-            SendPartyMemberInfoUpdate(player, PartyMemberEvent.ePME_Remove, _members);
-#endif
+            SendPartyMemberInfoUpdate(player, PartyApi.PartyMemberEvent.ePME_Remove, _members);
 
             if (_members.Remove(player) == false)
                 return false;
@@ -173,10 +167,7 @@ namespace MHServerEmu.PlayerManagement.Social
             if (!Verify.IsTrue(HasMember(player), $"Attempting to update player [{player}] who is not a member of party [{this}]"))
                 return false;
 
-            // V48_FIXME
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
-            SendPartyMemberInfoUpdate(player, PartyMemberEvent.ePME_Update, _members);
-#endif
+            SendPartyMemberInfoUpdate(player, PartyApi.PartyMemberEvent.ePME_Update, _members);
             return true;
         }
 
@@ -282,27 +273,28 @@ namespace MHServerEmu.PlayerManagement.Social
 
         private void SendPartyInfo(bool includeMemberInfo, List<PlayerHandle> recipients)
         {
-            // V48_FIXME
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
             if (recipients.Count == 0)
                 return;
 
-            var partyInfoBuilder = PartyInfo.CreateBuilder()
-                .SetGroupId(Id)
-                .SetType(Type)
-                .SetLeaderDbId(Leader != null ? Leader.PlayerDbId : 0)
-                .SetDifficultyTierProtoId((ulong)DifficultyTierProtoRef);
+            PartyApi.PartyInfo partyInfo = new()
+            {
+                GroupId = Id,
+                Type = Type,
+                LeaderDbId = Leader != null ? Leader.PlayerDbId : 0,
+#if GAME_VERSION_1_52 || GAME_VERSION_1_53
+                DifficultyTierProtoId = (ulong)DifficultyTierProtoRef,
+#endif
+            };
 
             if (includeMemberInfo)
             {
+                partyInfo.Members ??= new(_members.Count);
                 foreach (PlayerHandle player in _members)
                 {
-                    PartyMemberInfo memberInfo = BuildPartyMemberInfo(player);
-                    partyInfoBuilder.AddMembers(memberInfo);
+                    BuildPartyMemberInfo(player, out PartyApi.PartyMemberInfo memberInfo);
+                    partyInfo.Members.Add(memberInfo);
                 }
             }
-
-            PartyInfo partyInfo = partyInfoBuilder.Build();
 
             foreach (PlayerHandle player in recipients)
             {
@@ -312,20 +304,20 @@ namespace MHServerEmu.PlayerManagement.Social
                 ServiceMessage.PartyInfoServerUpdate message = new(player.CurrentGame.Id, player.PlayerDbId, Id, partyInfo);
                 ServerManager.Instance.SendMessageToService(GameServiceType.GameInstance, message);
             }
-#endif
         }
 
-        // V48_FIXME
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
-        private void SendPartyMemberInfoUpdate(PlayerHandle member, PartyMemberEvent memberEvent, List<PlayerHandle> recipients)
+        private void SendPartyMemberInfoUpdate(PlayerHandle member, PartyApi.PartyMemberEvent memberEvent, List<PlayerHandle> recipients)
         {
             // This is valid (e.g. when adding the first member)
             if (recipients.Count == 0)
                 return;
 
-            PartyMemberInfo memberInfo = null;
-            if (memberEvent != PartyMemberEvent.ePME_Remove)
-                memberInfo = BuildPartyMemberInfo(member);
+            PartyApi.PartyMemberInfo? memberInfo = null;
+            if (memberEvent != PartyApi.PartyMemberEvent.ePME_Remove)
+            {
+                BuildPartyMemberInfo(member, out PartyApi.PartyMemberInfo memberInfoValue);
+                memberInfo = memberInfoValue;
+            }
 
             foreach (PlayerHandle player in recipients)
             {
@@ -337,20 +329,16 @@ namespace MHServerEmu.PlayerManagement.Social
                 ServerManager.Instance.SendMessageToService(GameServiceType.GameInstance, message);
             }
         }
-#endif
 
-        // V48_FIXME
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
-        private static PartyMemberInfo BuildPartyMemberInfo(PlayerHandle member)
+        private static void BuildPartyMemberInfo(PlayerHandle member, out PartyApi.PartyMemberInfo memberInfo)
         {
-            var builder = PartyMemberInfo.CreateBuilder()
-                .SetPlayerDbId(member.PlayerDbId)
-                .SetPlayerName(member.PlayerName);
+            memberInfo = new()
+            {
+                PlayerDbId = member.PlayerDbId,
+                PlayerName = member.PlayerName,
+            };
 
-            member.GetPartyBoosts(builder);
-
-            return builder.Build();
+            member.GetPartyBoosts(ref memberInfo);
         }
-#endif
     }
 }

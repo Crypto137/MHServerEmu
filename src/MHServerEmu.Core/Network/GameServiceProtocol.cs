@@ -387,35 +387,32 @@ namespace MHServerEmu.Core.Network
             public readonly PartyApi.GroupingOperationResult Result = result;
         }
 
-#if !GAME_VERSION_1_48
-        // V48_FIXME
-
         /// <summary>
         /// [PlayerManager -> Game] Updates the state of a party in a game instance.
         /// </summary>
-        public readonly struct PartyInfoServerUpdate(ulong gameId, ulong playerDbId, ulong groupId, PartyInfo partyInfo)
+        public readonly struct PartyInfoServerUpdate(ulong gameId, ulong playerDbId, ulong groupId, in PartyApi.PartyInfo? partyInfo)
             : IGameServiceMessage
         {
             public readonly ulong GameId = gameId;
             public readonly ulong PlayerDbId = playerDbId;
             public readonly ulong GroupId = groupId;
-            public readonly PartyInfo PartyInfo = partyInfo;
+            public readonly PartyApi.PartyInfo? PartyInfo = partyInfo;
         }
 
         /// <summary>
         /// [PlayerManager -> Game] Update the state of a party member in a party in a game instance.
         /// </summary>
-        public readonly struct PartyMemberInfoServerUpdate(ulong gameId, ulong playerDbId, ulong groupId, ulong memberDbId, PartyMemberEvent memberEvent, PartyMemberInfo memberInfo)
+        public readonly struct PartyMemberInfoServerUpdate(ulong gameId, ulong playerDbId, ulong groupId, ulong memberDbId,
+            PartyApi.PartyMemberEvent memberEvent, in PartyApi.PartyMemberInfo? memberInfo)
             : IGameServiceMessage
         {
             public readonly ulong GameId = gameId;
             public readonly ulong PlayerDbId = playerDbId;
             public readonly ulong GroupId = groupId;
             public readonly ulong MemberDbId = memberDbId;
-            public readonly PartyMemberEvent MemberEvent = memberEvent;
-            public readonly PartyMemberInfo MemberInfo = memberInfo;
+            public readonly PartyApi.PartyMemberEvent MemberEvent = memberEvent;
+            public readonly PartyApi.PartyMemberInfo? MemberInfo = memberInfo;
         }
-#endif
 
         /// <summary>
         /// [PlayerManager -> Game] Notifies a player of a party kick grace period before they are removed from the current region.

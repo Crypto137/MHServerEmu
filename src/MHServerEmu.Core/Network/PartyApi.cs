@@ -5,7 +5,9 @@
     /// </summary>
     public static class PartyApi
     {
-        // GroupingOperationType and GroupingOperationResult values need to match the 1.52/1.53 protocol exactly because we cast them for conversion. 
+        // Enum values need to match the 1.52/1.53 protocol exactly because we cast them for conversion. 
+
+        #region Enums
 
         public enum GroupingOperationType
         {
@@ -42,6 +44,15 @@
             eGOPR_AlreadyInParty = 14,
             eGOPR_HasNoCheckpoint = 15,
         }
+
+        public enum PartyMemberEvent
+        {
+            ePME_Remove = 1,
+            ePME_Add = 2,
+            ePME_Update = 3,
+        }
+
+        #endregion
 
         public struct PartyOperationPayload
         {
@@ -100,5 +111,85 @@
 #endif
         }
 
+        public struct PartyMemberInfo
+        {
+            public ulong PlayerDbId;                    // required
+            public string PlayerName;                   // required
+            public List<ulong> Boosts;                  // repeated
+            public ulong? ConsoleAccountId;             // optional
+            public ulong? SecondaryConsoleAccountId;    // optional
+            public string SecondaryPlayerName;          // optional
+
+            public PartyMemberInfo()
+            {
+            }
+
+#if GAME_VERSION_1_52 || GAME_VERSION_1_53
+            public readonly Gazillion.PartyMemberInfo ToProtobuf()
+            {
+                Gazillion.PartyMemberInfo.Builder builder = Gazillion.PartyMemberInfo.CreateBuilder()
+                    .SetPlayerDbId(PlayerDbId)
+                    .SetPlayerName(PlayerName);
+
+                if (Boosts != null)
+                    builder.AddRangeBoosts(Boosts);
+
+                if (ConsoleAccountId != null)
+                    builder.SetConsoleAccountId(ConsoleAccountId.Value);
+
+                if (SecondaryConsoleAccountId != null)
+                    builder.SetSecondaryConsoleAccountId(SecondaryConsoleAccountId.Value);
+
+                if (SecondaryPlayerName != null)
+                    builder.SetSecondaryPlayerName(SecondaryPlayerName);
+
+                return builder.Build();
+            }
+#endif
+        }
+
+        public struct PartyInfo
+        {
+            public ulong GroupId;                       // required
+            public Gazillion.GroupType Type;            // required
+            public ulong LeaderDbId;                    // required
+            public ulong DifficultyTierProtoId;         // required
+            public string GroupPSNSessionId;            // optional
+            public List<PartyMemberInfo> Members;       // repeated
+            public string VoiceChatFrontendIPAdd;       // optional
+            public string VoiceChatFrontendPort;        // optional
+
+            public PartyInfo()
+            {
+            }
+
+#if GAME_VERSION_1_52 || GAME_VERSION_1_53
+            public readonly Gazillion.PartyInfo ToProtobuf()
+            {
+                Gazillion.PartyInfo.Builder builder = Gazillion.PartyInfo.CreateBuilder()
+                    .SetGroupId(GroupId)
+                    .SetType(Type)
+                    .SetLeaderDbId(LeaderDbId)
+                    .SetDifficultyTierProtoId(DifficultyTierProtoId);
+
+                if (GroupPSNSessionId != null)
+                    builder.SetGroupPSNSessionId(GroupPSNSessionId);
+
+                if (Members != null)
+                {
+                    foreach (PartyMemberInfo member in Members)
+                        builder.AddMembers(member.ToProtobuf());
+                }
+
+                if (VoiceChatFrontendIPAdd != null)
+                    builder.SetVoiceChatFrontendIPAddr(VoiceChatFrontendIPAdd);
+
+                if (VoiceChatFrontendPort != null)
+                    builder.SetVoiceChatFrontendPort(VoiceChatFrontendPort);
+
+                return builder.Build();
+            }
+#endif
+        }
     }
 }
