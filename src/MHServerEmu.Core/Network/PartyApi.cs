@@ -11,6 +11,7 @@
 
         public enum GroupingOperationType
         {
+            eGOP_Invalid = 0,
             eGOP_InvitePlayer = 1,
             eGOP_AcceptInvite = 2,
             eGOP_DeclineInvite = 3,
@@ -29,6 +30,7 @@
 
         public enum GroupingOperationResult
         {
+            eGOPR_Invalid = 0,
             eGOPR_Success = 1,
             eGOPR_NoChange = 2,
             eGOPR_SystemError = 3,
@@ -47,6 +49,7 @@
 
         public enum PartyMemberEvent
         {
+            ePME_Invalid = 0,
             ePME_Remove = 1,
             ePME_Add = 2,
             ePME_Update = 3,

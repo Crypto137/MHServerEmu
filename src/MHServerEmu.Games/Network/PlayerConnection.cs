@@ -599,6 +599,17 @@ namespace MHServerEmu.Games.Network
                 case ClientToGameServerMessage.NetMessageRequestMissionRewards:             OnRequestMissionRewards(message); break;
                 case ClientToGameServerMessage.NetMessageRequestRemoveAndKillControlledAgent:   OnRequestRemoveAndKillControlledAgent(message); break;
                 case ClientToGameServerMessage.NetMessageDamageMeter:                       OnDamageMeter(message); break;
+#if GAME_VERSION_1_48
+                case ClientToGameServerMessage.NetMessageInvitePlayer:                      OnInvitePlayer(message); break;
+                case ClientToGameServerMessage.NetMessageRequestPartyJoinPortal:            OnRequestPartyJoinPortal(message); break;
+                case ClientToGameServerMessage.NetMessageDeclineGroupInvite:                OnDeclineGroupInvite(message); break;
+                case ClientToGameServerMessage.NetMessageLeaveGroup:                        OnLeaveGroup(message); break;
+                case ClientToGameServerMessage.NetMessageChangeGroupLeader:                 OnChangeGroupLeader(message); break;
+                case ClientToGameServerMessage.NetMessageBootPlayer:                        OnBootPlayer(message); break;
+                case ClientToGameServerMessage.NetMessageDisbandGroup:                      OnDisbandGroup(message); break;
+                case ClientToGameServerMessage.NetMessageGroupChangeType:                   OnGroupChangeType(message); break;
+                case ClientToGameServerMessage.NetMessageGroupChangeTypeConfirmResponse:    OnGroupChangeTypeConfirmResponse(message); break;
+#endif
                 // case ClientToGameServerMessage.NetMessageDuelInvite:                     OnDuelInvite(message); break;
                 // case ClientToGameServerMessage.NetMessageDuelAccept:                     OnDuelAccept(message); break;
                 // case ClientToGameServerMessage.NetMessageDuelCancel:                     OnDuelCancel(message); break;
@@ -1666,6 +1677,189 @@ namespace MHServerEmu.Games.Network
             // Dummy handler, we are currently not interested in damage meter metrics
             //Logger.Trace($"OnDamageMeter():\n{damageMeter}");
         }
+
+#if GAME_VERSION_1_48
+        private void OnInvitePlayer(in MailboxMessage message)
+        {
+            var invitePlayer = message.As<NetMessageInvitePlayer>();
+            if (!Verify.IsNotNull(invitePlayer)) return;
+
+            // Convert the message into our version-agnostic structure.
+            PartyApi.PartyOperationPayload payload = new()
+            {
+                RequestingPlayerDbId = Player.DatabaseUniqueId,
+                RequestingPlayerName = Player.GetName(),
+                Operation = PartyApi.GroupingOperationType.eGOP_InvitePlayer,
+            };
+
+            if (invitePlayer.HasInviteeName)
+                payload.TargetPlayerName = invitePlayer.InviteeName;
+
+            // inviteeEntityId - unused?
+            // invitingPlayerPSNSessionId - not the same thing as RequestingPlayerPsnAccountId
+
+            Game.PartyManager.OnClientPartyOperationRequest(Player, payload);
+        }
+#endif
+
+#if GAME_VERSION_1_48
+        private void OnRequestPartyJoinPortal(in MailboxMessage message)
+        {
+            var requestPartyJoinPortal = message.As<NetMessageRequestPartyJoinPortal>();
+            if (!Verify.IsNotNull(requestPartyJoinPortal)) return;
+
+            // Convert the message into our version-agnostic structure.
+            PartyApi.PartyOperationPayload payload = new()
+            {
+                RequestingPlayerDbId = Player.DatabaseUniqueId,
+                RequestingPlayerName = Player.GetName(),
+                Operation = PartyApi.GroupingOperationType.eGOP_AcceptInvite,
+            };
+
+            Game.PartyManager.OnClientPartyOperationRequest(Player, payload);
+        }
+#endif
+
+#if GAME_VERSION_1_48
+        private void OnDeclineGroupInvite(in MailboxMessage message)
+        {
+            var declineGroupInvite = message.As<NetMessageDeclineGroupInvite>();
+            if (!Verify.IsNotNull(declineGroupInvite)) return;
+
+            // Convert the message into our version-agnostic structure.
+            PartyApi.PartyOperationPayload payload = new()
+            {
+                RequestingPlayerDbId = Player.DatabaseUniqueId,
+                RequestingPlayerName = Player.GetName(),
+                Operation = PartyApi.GroupingOperationType.eGOP_DeclineInvite,
+            };
+
+            Game.PartyManager.OnClientPartyOperationRequest(Player, payload);
+        }
+#endif
+
+#if GAME_VERSION_1_48
+        private void OnLeaveGroup(in MailboxMessage message)
+        {
+            var leaveGroup = message.As<NetMessageLeaveGroup>();
+            if (!Verify.IsNotNull(leaveGroup)) return;
+
+            // Convert the message into our version-agnostic structure.
+            PartyApi.PartyOperationPayload payload = new()
+            {
+                RequestingPlayerDbId = Player.DatabaseUniqueId,
+                RequestingPlayerName = Player.GetName(),
+                Operation = PartyApi.GroupingOperationType.eGOP_LeaveParty,
+            };
+
+            Game.PartyManager.OnClientPartyOperationRequest(Player, payload);
+        }
+#endif
+
+#if GAME_VERSION_1_48
+        private void OnChangeGroupLeader(in MailboxMessage message)
+        {
+            var changeGroupLeader = message.As<NetMessageChangeGroupLeader>();
+            if (!Verify.IsNotNull(changeGroupLeader)) return;
+
+            // Convert the message into our version-agnostic structure.
+            PartyApi.PartyOperationPayload payload = new()
+            {
+                RequestingPlayerDbId = Player.DatabaseUniqueId,
+                RequestingPlayerName = Player.GetName(),
+                Operation = PartyApi.GroupingOperationType.eGOP_ChangeLeader,
+                TargetPlayerDbId = changeGroupLeader.TargetMemberId,
+            };
+
+            Game.PartyManager.OnClientPartyOperationRequest(Player, payload);
+        }
+#endif
+
+#if GAME_VERSION_1_48
+        private void OnBootPlayer(in MailboxMessage message)
+        {
+            var bootPlayer = message.As<NetMessageBootPlayer>();
+            if (!Verify.IsNotNull(bootPlayer)) return;
+
+            // Convert the message into our version-agnostic structure.
+            PartyApi.PartyOperationPayload payload = new()
+            {
+                RequestingPlayerDbId = Player.DatabaseUniqueId,
+                RequestingPlayerName = Player.GetName(),
+                Operation = PartyApi.GroupingOperationType.eGOP_KickPlayer,
+                TargetPlayerDbId = bootPlayer.TargetMemberId,
+            };
+
+            Game.PartyManager.OnClientPartyOperationRequest(Player, payload);
+        }
+#endif
+
+#if GAME_VERSION_1_48
+        private void OnDisbandGroup(in MailboxMessage message)
+        {
+            var disbandGroup = message.As<NetMessageDisbandGroup>();
+            if (!Verify.IsNotNull(disbandGroup)) return;
+
+            // Convert the message into our version-agnostic structure.
+            PartyApi.PartyOperationPayload payload = new()
+            {
+                RequestingPlayerDbId = Player.DatabaseUniqueId,
+                RequestingPlayerName = Player.GetName(),
+                Operation = PartyApi.GroupingOperationType.eGOP_DisbandParty,
+            };
+
+            Game.PartyManager.OnClientPartyOperationRequest(Player, payload);
+        }
+#endif
+
+#if GAME_VERSION_1_48
+        private void OnGroupChangeType(in MailboxMessage message)
+        {
+            var groupChangeType = message.As<NetMessageGroupChangeType>();
+            if (!Verify.IsNotNull(groupChangeType)) return;
+
+            PartyApi.GroupingOperationType operation = groupChangeType.Type switch
+            {
+                GroupType.GroupType_Party   => PartyApi.GroupingOperationType.eGOP_ConvertToParty,
+                GroupType.GroupType_Raid    => PartyApi.GroupingOperationType.eGOP_ConvertToRaid,
+                _                           => PartyApi.GroupingOperationType.eGOP_Invalid,
+            };
+
+            // Convert the message into our version-agnostic structure.
+            PartyApi.PartyOperationPayload payload = new()
+            {
+                RequestingPlayerDbId = Player.DatabaseUniqueId,
+                RequestingPlayerName = Player.GetName(),
+                Operation = operation,
+            };
+
+            Game.PartyManager.OnClientPartyOperationRequest(Player, payload);
+        }
+#endif
+
+#if GAME_VERSION_1_48
+        private void OnGroupChangeTypeConfirmResponse(in MailboxMessage message)
+        {
+            var groupChangeTypeConfirmResponse = message.As<NetMessageGroupChangeTypeConfirmResponse>();
+            if (!Verify.IsNotNull(groupChangeTypeConfirmResponse)) return;
+
+            PartyApi.GroupingOperationType operation = groupChangeTypeConfirmResponse.Accept
+                ? PartyApi.GroupingOperationType.eGOP_ConvertToRaidAccept
+                : PartyApi.GroupingOperationType.eGOP_ConvertToRaidDecline;
+
+            // Convert the message into our version-agnostic structure.
+            PartyApi.PartyOperationPayload payload = new()
+            {
+                RequestingPlayerDbId = Player.DatabaseUniqueId,
+                RequestingPlayerName = Player.GetName(),
+                Operation = operation,
+            };
+
+            // TODO: playerId?
+
+            Game.PartyManager.OnClientPartyOperationRequest(Player, payload);
+        }
+#endif
 
         private void OnMetaGameUpdateNotification(in MailboxMessage message)
         {
