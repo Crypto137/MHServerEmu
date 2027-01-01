@@ -513,6 +513,20 @@ namespace MHServerEmu.Games.Network
             PostMessage(message);
         }
 
+#if GAME_VERSION_1_48
+        /// <summary>
+        /// Sends a message as if it came from the grouping manager.
+        /// </summary>
+        /// <remarks>
+        /// This should be used only for compatibility with the legacy party protocol.
+        /// All normal functionality should be handled by the Grouping service.
+        /// </remarks>
+        public void SendGroupingMessage(IMessage message)
+        {
+            FrontendClient.SendMessage(2, message);
+        }
+#endif
+
         /// <summary>
         /// Handles a <see cref="MailboxMessage"/>.
         /// </summary>

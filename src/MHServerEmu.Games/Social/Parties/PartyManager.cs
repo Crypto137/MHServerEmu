@@ -1,4 +1,5 @@
 ﻿using Gazillion;
+using Google.ProtocolBuffers;
 using MHServerEmu.Core.Logging;
 using MHServerEmu.Core.Network;
 using MHServerEmu.Games.Entities;
@@ -263,8 +264,60 @@ namespace MHServerEmu.Games.Social.Parties
 
             player.SendMessage(message);
 #else
-            // V48_FIXME
+            IMessage message = BuildResultMessage(player, request, result);
+            if (message != null)
+                player.PlayerConnection.SendGroupingMessage(message);
 #endif
         }
+
+#if GAME_VERSION_1_48
+        private static IMessage BuildResultMessage(Player player, in PartyApi.PartyOperationPayload request, PartyApi.GroupingOperationResult result)
+        {
+            // Messages handled by the 1.48 client:
+            // - ClientInvitedToGroup
+            // - ClientInviteAcceptFailed
+            // - ClientCreateGroup
+            // - PlayerJoinedGroup
+            // - GroupChangeType
+            // - PlayerLeftGroup
+            // - PlayerChangedGroupLeader
+            // - ClientBootedFromGroup
+            // - KickGroupMemberAttemptFailed
+            // - PlayerDeclinedInvite
+            // - CurrentPartyInfo
+
+            switch (request.Operation)
+            {
+                case PartyApi.GroupingOperationType.eGOP_InvitePlayer:
+                    if (request.TargetPlayerDbId != player.DatabaseUniqueId)
+                        return null;
+
+                    return ClientInvitedToGroup.CreateBuilder()
+                        .SetInvitingPlayerName(request.RequestingPlayerName)
+                        .SetGroupId(0)
+                        .SetUsePortal(false)
+                        .SetHasTemporaryRegions(false)
+                        .Build();
+
+                case PartyApi.GroupingOperationType.eGOP_AcceptInvite:
+                    // TODO: send ClientInviteAcceptFailed to target player when the result is a failure.
+                    return PlayerJoinedGroup.CreateBuilder()
+                        .SetJoiningPlayerName(request.RequestingPlayerName)
+                        .SetPlayerSessionId(0)
+                        .SetGroupId(0)
+                        .Build();
+
+                case PartyApi.GroupingOperationType.eGOP_DeclineInvite:
+                    return PlayerDeclinedInvite.CreateBuilder()
+                        .SetDeclinerName(request.TargetPlayerName)
+                        .SetDeclinerSessionId(0)
+                        .Build();
+
+                default:
+                    Verify.IsTrue(false, $"Unhandle grouping operation type {request.Operation}");
+                    return null;
+            }
+        }
+#endif
     }
 }
