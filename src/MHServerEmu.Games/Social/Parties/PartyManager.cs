@@ -185,7 +185,7 @@ namespace MHServerEmu.Games.Social.Parties
             Player player = Game.EntityManager.GetEntityByDbGuid<Player>(playerDbId);
             if (player != null)
             {
-#if GAME_VERSION_1_52 || GAME_VERSION_1_52
+#if GAME_VERSION_1_52 || GAME_VERSION_1_53
                 var clientUpdate = PartyMemberInfoClientUpdate.CreateBuilder()
                     .SetGroupId(groupId)
                     .SetMemberDbGuid(memberInfo.PlayerDbId)
@@ -302,7 +302,7 @@ namespace MHServerEmu.Games.Social.Parties
         {
             if (!Verify.IsNotNull(player)) return;
 
-#if GAME_VERSION_1_52 || GAME_VERSION_1_52
+#if GAME_VERSION_1_52 || GAME_VERSION_1_53
             PartyOperationRequestClientResult message = PartyOperationRequestClientResult.CreateBuilder()
                 .SetRequest(request.ToProtobuf())
                 .SetResult((Gazillion.GroupingOperationResult)result)
