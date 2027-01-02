@@ -1,5 +1,6 @@
 ﻿using System.Buffers;
 using Gazillion;
+using Google.ProtocolBuffers;
 using MHServerEmu.Core.System.Time;
 
 namespace MHServerEmu.Core.Network
@@ -398,6 +399,19 @@ namespace MHServerEmu.Core.Network
             public readonly ulong GroupId = groupId;
             public readonly PartyApi.PartyInfo? PartyInfo = partyInfo;
         }
+
+#if GAME_VERSION_1_48
+        /// <summary>
+        /// [PlayerManager -> Game] Routes a grouping manager to a game instance.
+        /// </summary>
+        public readonly struct RoutedGroupingMessage(ulong gameId, ulong playerDbId, IMessage message)
+            : IGameServiceMessage
+        {
+            public readonly ulong GameId = gameId;
+            public readonly ulong PlayerDbId = playerDbId;
+            public readonly IMessage Message = message;
+        }
+#endif
 
         /// <summary>
         /// [PlayerManager -> Game] Update the state of a party member in a party in a game instance.

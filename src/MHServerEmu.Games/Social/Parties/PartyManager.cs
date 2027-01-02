@@ -137,19 +137,24 @@ namespace MHServerEmu.Games.Social.Parties
                 var clientUpdate = PartyInfoClientUpdate.CreateBuilder()
                     .SetGroupId(groupId);
 
-                if (partyInfo != null)
-                    clientUpdate.SetPartyInfo(partyInfo.Value.ToProtobuf());
+                if (partyInfo is PartyApi.PartyInfo partyInfoValue)
+                    clientUpdate.SetPartyInfo(partyInfoValue.ToProtobuf());
 
                 player.SendMessage(clientUpdate.Build());
 #else
                 if (partyInfo is PartyApi.PartyInfo partyInfoValue && partyInfoValue.Members != null)
-                {
-                    player.PlayerConnection.SendGroupingMessage(partyInfo.Value.ToProtobuf());
-                    // TODO: pass along data to send GroupChangeType and PlayerChangedGroupLeader
-                }
+                    player.PlayerConnection.SendGroupingMessage(partyInfoValue.ToProtobuf());
 #endif
             }
         }
+
+#if GAME_VERSION_1_48
+        public void OnRoutedGroupingMessage(ulong playerDbId, IMessage message)
+        {
+            Player player = Game.EntityManager.GetEntityByDbGuid<Player>(playerDbId);
+            player?.PlayerConnection.SendGroupingMessage(message);
+        }
+#endif
 
         public void OnPartyMemberInfoServerUpdate(ulong playerDbId, ulong groupId, PartyApi.PartyMemberEvent memberEvent, in PartyApi.PartyMemberInfo memberInfo)
         {

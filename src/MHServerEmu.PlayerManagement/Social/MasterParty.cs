@@ -178,8 +178,20 @@ namespace MHServerEmu.PlayerManagement.Social
             if (!Verify.IsTrue(HasMember(player), $"Attempting to set player [{player}] as the leader of party [{this}], but this player is not in this party"))
                 return false;
 
+#if GAME_VERSION_1_48
+            PlayerHandle oldLeader = Leader;
+#endif
+
             Leader = player;
+
+#if GAME_VERSION_1_52 || GAME_VERSION_1_53
             SendPartyInfo(false, _members);
+#else
+            SendPartyInfo(true, _members);
+
+            if (oldLeader != null)
+                SendPlayerChangedGroupLeader(Leader, oldLeader, _members);
+#endif
 
             Logger.Trace($"SetLeader(): party=[{this}], player=[{player}]");
 
@@ -201,7 +213,13 @@ namespace MHServerEmu.PlayerManagement.Social
                 return false;
 
             Type = type;
+
+#if GAME_VERSION_1_52 || GAME_VERSION_1_53
             SendPartyInfo(false, _members);
+#else
+            SendPartyInfo(true, _members);
+            SendGroupChangeType(_members);
+#endif
 
             return true;
         }
@@ -305,6 +323,59 @@ namespace MHServerEmu.PlayerManagement.Social
                 ServerManager.Instance.SendMessageToService(GameServiceType.GameInstance, message);
             }
         }
+
+#if GAME_VERSION_1_48
+        private void SendGroupChangeType(List<PlayerHandle> recipients)
+        {
+            foreach (PlayerHandle member in recipients)
+            {
+                if (member.CurrentGame == null)
+                    continue;
+
+                GroupChangeType groupChangeType = GroupChangeType.CreateBuilder()
+                    .SetGroupId(Id)
+                    .SetType(Type)
+                    .SetConfirm(Leader != null && member.PlayerDbId != Leader.PlayerDbId)
+                    .Build();
+
+                ServiceMessage.RoutedGroupingMessage message = new(member.CurrentGame.Id, member.PlayerDbId, groupChangeType);
+                ServerManager.Instance.SendMessageToService(GameServiceType.GameInstance, message);
+            }
+        }
+#endif
+
+#if GAME_VERSION_1_48
+        private void SendPlayerChangedGroupLeader(PlayerHandle newLeader, PlayerHandle oldLeader, List<PlayerHandle> recipients)
+        {
+            PerPlayerInfo newLeaderInfo = PerPlayerInfo.CreateBuilder()
+                .SetPlayerName(newLeader.PlayerName)
+                .SetPlayerSessionId(newLeader.PlayerDbId)
+                .SetPlayerDbId(newLeader.PlayerDbId)
+                .Build();
+
+            PerPlayerInfo oldLeaderInfo = PerPlayerInfo.CreateBuilder()
+                .SetPlayerName(oldLeader.PlayerName)
+                .SetPlayerSessionId(oldLeader.PlayerDbId)
+                .SetPlayerDbId(oldLeader.PlayerDbId)
+                .Build();
+
+            foreach (PlayerHandle member in recipients)
+            {
+                if (member.CurrentGame == null)
+                    continue;
+
+                PlayerChangedGroupLeader playerChangedGroupLeader = PlayerChangedGroupLeader.CreateBuilder()
+                    .SetRequestingGameId(member.CurrentGame.Id)
+                    .SetGroupId(Id)
+                    .SetNewLeader(newLeaderInfo)
+                    .SetOldLeader(oldLeaderInfo)
+                    .Build();
+
+                ServiceMessage.RoutedGroupingMessage message = new(member.CurrentGame.Id, member.PlayerDbId, playerChangedGroupLeader);
+                ServerManager.Instance.SendMessageToService(GameServiceType.GameInstance, message);
+            }
+        }
+#endif
 
         private void SendPartyMemberInfoUpdate(PlayerHandle member, PartyApi.PartyMemberEvent memberEvent, List<PlayerHandle> recipients)
         {

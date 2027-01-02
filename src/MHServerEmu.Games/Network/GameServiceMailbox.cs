@@ -1,4 +1,5 @@
 ﻿using Gazillion;
+using Google.ProtocolBuffers;
 using MHServerEmu.Core.Config;
 using MHServerEmu.Core.Logging;
 using MHServerEmu.Core.Network;
@@ -68,6 +69,12 @@ namespace MHServerEmu.Games.Network
                 case ServiceMessage.PartyInfoServerUpdate partyInfoServerUpdate:
                     OnPartyInfoServerUpdate(partyInfoServerUpdate);
                     break;
+
+#if GAME_VERSION_1_48
+                case ServiceMessage.RoutedGroupingMessage routedGroupingMessage:
+                    OnRoutedGroupingMessage(routedGroupingMessage);
+                    break;
+#endif
 
                 case ServiceMessage.PartyMemberInfoServerUpdate partyMemberInfoServerUpdate:
                     OnPartyMemberInfoServerUpdate(partyMemberInfoServerUpdate);
@@ -233,6 +240,16 @@ namespace MHServerEmu.Games.Network
 
             Game.PartyManager.OnPartyInfoServerUpdate(playerDbId, groupId, partyInfo);
         }
+
+#if GAME_VERSION_1_48
+        private void OnRoutedGroupingMessage(in ServiceMessage.RoutedGroupingMessage routedGroupingMessage)
+        {
+            ulong playerDbId = routedGroupingMessage.PlayerDbId;
+            IMessage message = routedGroupingMessage.Message;
+
+            Game.PartyManager.OnRoutedGroupingMessage(playerDbId, message);
+        }
+#endif
 
         private void OnPartyMemberInfoServerUpdate(in ServiceMessage.PartyMemberInfoServerUpdate partyMemberInfoServerUpdate)
         {
