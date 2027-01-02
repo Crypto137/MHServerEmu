@@ -1,5 +1,6 @@
 ﻿using System.Buffers;
 using Gazillion;
+using Google.ProtocolBuffers;
 using MHServerEmu.Core.System.Time;
 
 namespace MHServerEmu.Core.Network
@@ -354,16 +355,13 @@ namespace MHServerEmu.Core.Network
             }
         }
 
-#if !GAME_VERSION_1_48
-        // V48_FIXME
-
         /// <summary>
         /// [Game -> PlayerManager] Forwards a party operation request received from a client to the player manager.
         /// </summary>
-        public readonly struct PartyOperationRequest(PartyOperationPayload request)
+        public readonly struct PartyOperationRequest(in PartyApi.PartyOperationPayload request)
             : IGameServiceMessage
         {
-            public readonly PartyOperationPayload Request = request;
+            public readonly PartyApi.PartyOperationPayload Request = request;
         }
 
         /// <summary>
@@ -381,41 +379,53 @@ namespace MHServerEmu.Core.Network
         /// <summary>
         /// [PlayerManager -> Game] Contains a response to a forwarded party operation request.
         /// </summary>
-        public readonly struct PartyOperationRequestServerResult(ulong gameId, ulong playerDbId, PartyOperationPayload request, GroupingOperationResult result)
+        public readonly struct PartyOperationRequestServerResult(ulong gameId, ulong playerDbId, PartyApi.PartyOperationPayload request, PartyApi.GroupingOperationResult result)
             : IGameServiceMessage
         {
             public readonly ulong GameId = gameId;
             public readonly ulong PlayerDbId = playerDbId;
-            public readonly PartyOperationPayload Request = request;
-            public readonly GroupingOperationResult Result = result;
+            public readonly PartyApi.PartyOperationPayload Request = request;
+            public readonly PartyApi.GroupingOperationResult Result = result;
         }
 
         /// <summary>
         /// [PlayerManager -> Game] Updates the state of a party in a game instance.
         /// </summary>
-        public readonly struct PartyInfoServerUpdate(ulong gameId, ulong playerDbId, ulong groupId, PartyInfo partyInfo)
+        public readonly struct PartyInfoServerUpdate(ulong gameId, ulong playerDbId, ulong groupId, in PartyApi.PartyInfo? partyInfo)
             : IGameServiceMessage
         {
             public readonly ulong GameId = gameId;
             public readonly ulong PlayerDbId = playerDbId;
             public readonly ulong GroupId = groupId;
-            public readonly PartyInfo PartyInfo = partyInfo;
+            public readonly PartyApi.PartyInfo? PartyInfo = partyInfo;
         }
+
+#if GAME_VERSION_1_48
+        /// <summary>
+        /// [PlayerManager -> Game] Routes a grouping manager to a game instance.
+        /// </summary>
+        public readonly struct RoutedGroupingMessage(ulong gameId, ulong playerDbId, IMessage message)
+            : IGameServiceMessage
+        {
+            public readonly ulong GameId = gameId;
+            public readonly ulong PlayerDbId = playerDbId;
+            public readonly IMessage Message = message;
+        }
+#endif
 
         /// <summary>
         /// [PlayerManager -> Game] Update the state of a party member in a party in a game instance.
         /// </summary>
-        public readonly struct PartyMemberInfoServerUpdate(ulong gameId, ulong playerDbId, ulong groupId, ulong memberDbId, PartyMemberEvent memberEvent, PartyMemberInfo memberInfo)
+        public readonly struct PartyMemberInfoServerUpdate(ulong gameId, ulong playerDbId, ulong groupId,
+            PartyApi.PartyMemberEvent memberEvent, in PartyApi.PartyMemberInfo memberInfo)
             : IGameServiceMessage
         {
             public readonly ulong GameId = gameId;
             public readonly ulong PlayerDbId = playerDbId;
             public readonly ulong GroupId = groupId;
-            public readonly ulong MemberDbId = memberDbId;
-            public readonly PartyMemberEvent MemberEvent = memberEvent;
-            public readonly PartyMemberInfo MemberInfo = memberInfo;
+            public readonly PartyApi.PartyMemberEvent MemberEvent = memberEvent;
+            public readonly PartyApi.PartyMemberInfo MemberInfo = memberInfo;
         }
-#endif
 
         /// <summary>
         /// [PlayerManager -> Game] Notifies a player of a party kick grace period before they are removed from the current region.

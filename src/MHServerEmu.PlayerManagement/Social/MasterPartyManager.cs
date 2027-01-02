@@ -27,8 +27,6 @@ namespace MHServerEmu.PlayerManagement.Social
 
         public void OnPlayerRegionTransferFinished(PlayerHandle player)
         {
-            // V48_FIXME
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
             // The client "loses" pending party invites on region change, so just cancel it here as well.
             // This won't do anything if there isn't an actual pending invite.
             CancelPartyInvite(player);
@@ -44,7 +42,6 @@ namespace MHServerEmu.PlayerManagement.Social
                 ServiceMessage.PartyInfoServerUpdate message = new(player.CurrentGame.Id, player.PlayerDbId, 0, null);
                 ServerManager.Instance.SendMessageToService(GameServiceType.GameInstance, message);
             }
-#endif
         }
 
         public void OnPlayerRemoved(PlayerHandle player)
@@ -57,11 +54,9 @@ namespace MHServerEmu.PlayerManagement.Social
 #endif
         }
 
-        // V48_FIXME
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
-        public GroupingOperationResult DoPartyOperation(ref PartyOperationPayload request, HashSet<PlayerHandle> playersToNotify)
+        public PartyApi.GroupingOperationResult DoPartyOperation(ref PartyApi.PartyOperationPayload request, HashSet<PlayerHandle> playersToNotify)
         {
-            GroupingOperationResult result = GroupingOperationResult.eGOPR_SystemError;
+            PartyApi.GroupingOperationResult result = PartyApi.GroupingOperationResult.eGOPR_SystemError;
 
             // Get requesting player
             ulong requestingPlayerDbId = request.RequestingPlayerDbId;
@@ -73,9 +68,9 @@ namespace MHServerEmu.PlayerManagement.Social
 
             // Get target player (may not be online, in which case it's going to be null here)
             PlayerHandle targetPlayer;
-            if (request.HasTargetPlayerDbId)
+            if (request.TargetPlayerDbId != null)
             {
-                ulong targetPlayerId = request.TargetPlayerDbId;
+                ulong targetPlayerId = request.TargetPlayerDbId.Value;
                 targetPlayer = _playerManager.ClientManager.GetPlayer(targetPlayerId);
             }
             else
@@ -83,69 +78,67 @@ namespace MHServerEmu.PlayerManagement.Social
                 targetPlayer = _playerManager.ClientManager.GetPlayer(request.TargetPlayerName);
                 if (targetPlayer != null)
                 {
-                    // Messages in protobuf-csharp-port are immutable, so we have to rebuild the request here to add a target id to it.
-                    request = PartyOperationPayload.CreateBuilder()
-                        .MergeFrom(request)
-                        .SetTargetPlayerDbId(targetPlayer.PlayerDbId)
-                        .SetTargetPlayerName(targetPlayer.PlayerName)
-                        .Build();
+                    request.TargetPlayerDbId = targetPlayer.PlayerDbId;
+                    request.TargetPlayerName = targetPlayer.PlayerName;
                 }
             }
 
-            PrototypeId difficultyTierProtoRef = request.HasDifficultyTierProtoId ? (PrototypeId)request.DifficultyTierProtoId : 0;
+            PrototypeId difficultyTierProtoRef = request.DifficultyTierProtoId != null ? (PrototypeId)request.DifficultyTierProtoId.Value : 0;
 
             switch (request.Operation)
             {
-                case GroupingOperationType.eGOP_InvitePlayer:
+                case PartyApi.GroupingOperationType.eGOP_InvitePlayer:
                     result = DoPartyOperationInvitePlayer(requestingPlayer, targetPlayer);
-                    if (result == GroupingOperationResult.eGOPR_Success)
+                    if (result == PartyApi.GroupingOperationResult.eGOPR_Success)
                         playersToNotify.Add(targetPlayer);
                     break;
 
-                case GroupingOperationType.eGOP_AcceptInvite:
+                case PartyApi.GroupingOperationType.eGOP_AcceptInvite:
                     requestingPlayer.PendingParty?.GetMembers(playersToNotify);
                     result = DoPartyOperationAcceptInvite(requestingPlayer);
                     break;
 
-                case GroupingOperationType.eGOP_DeclineInvite:
+                case PartyApi.GroupingOperationType.eGOP_DeclineInvite:
                     requestingPlayer.PendingParty?.GetMembers(playersToNotify);
                     result = DoPartyOperationDeclineInvite(requestingPlayer);
                     break;
 
-                case GroupingOperationType.eGOP_LeaveParty:
+                case PartyApi.GroupingOperationType.eGOP_LeaveParty:
                     requestingPlayer.CurrentParty?.GetMembers(playersToNotify);
                     result = DoPartyOperationLeaveParty(requestingPlayer);
                     break;
 
-                case GroupingOperationType.eGOP_DisbandParty:
+                case PartyApi.GroupingOperationType.eGOP_DisbandParty:
                     requestingPlayer.CurrentParty?.GetMembers(playersToNotify);
                     result = DoPartyOperationDisbandParty(requestingPlayer);
                     break;
 
-                case GroupingOperationType.eGOP_KickPlayer:
+                case PartyApi.GroupingOperationType.eGOP_KickPlayer:
                     requestingPlayer.CurrentParty?.GetMembers(playersToNotify);
                     result = DoPartyOperationKickPlayer(requestingPlayer, targetPlayer);
                     break;
 
-                case GroupingOperationType.eGOP_ChangeLeader:
+                case PartyApi.GroupingOperationType.eGOP_ChangeLeader:
                     requestingPlayer.CurrentParty?.GetMembers(playersToNotify);
                     result = DoPartyOperationChangeLeader(requestingPlayer, targetPlayer);
                     break;
 
-                case GroupingOperationType.eGOP_ConvertToRaid:
+                case PartyApi.GroupingOperationType.eGOP_ConvertToRaid:
                     requestingPlayer.CurrentParty?.GetMembers(playersToNotify);
                     result = DoPartyOperationConvertToRaid(requestingPlayer);
                     break;
 
-                case GroupingOperationType.eGOP_ConvertToParty:
+                case PartyApi.GroupingOperationType.eGOP_ConvertToParty:
                     requestingPlayer.CurrentParty?.GetMembers(playersToNotify);
                     result = DoPartyOperationConvertToParty(requestingPlayer);
                     break;
 
-                case GroupingOperationType.eGOP_ChangeDifficulty:
+#if GAME_VERSION_1_52 || GAME_VERSION_1_53
+                case PartyApi.GroupingOperationType.eGOP_ChangeDifficulty:
                     requestingPlayer.CurrentParty?.GetMembers(playersToNotify);
                     result = DoPartyOperationChangeDifficulty(requestingPlayer, difficultyTierProtoRef);
                     break;
+#endif
 
                 default:
                     Verify.IsTrue(false, $"Unhandled party operation {request.Operation}");
@@ -154,41 +147,33 @@ namespace MHServerEmu.PlayerManagement.Social
 
             return result;
         }
-#endif
 
         #region Operations
 
-        private GroupingOperationResult DoPartyOperationInvitePlayer(PlayerHandle requestingPlayer, PlayerHandle targetPlayer)
+        private PartyApi.GroupingOperationResult DoPartyOperationInvitePlayer(PlayerHandle requestingPlayer, PlayerHandle targetPlayer)
         {
             if (requestingPlayer == null)
-                return GroupingOperationResult.eGOPR_SystemError;
+                return PartyApi.GroupingOperationResult.eGOPR_SystemError;
 
             if (targetPlayer == null)
-                return GroupingOperationResult.eGOPR_TargetPlayerNotFound;
+                return PartyApi.GroupingOperationResult.eGOPR_TargetPlayerNotFound;
 
             if (targetPlayer == requestingPlayer)
-                return GroupingOperationResult.eGOPR_TargetedSelf;
+                return PartyApi.GroupingOperationResult.eGOPR_TargetedSelf;
 
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
             if (targetPlayer.HasVisitedTown == false)
-                return GroupingOperationResult.eGOPR_HasNoCheckpoint;
-#endif
+                return PartyApi.GroupingOperationResult.eGOPR_HasNoCheckpoint;
 
             if (targetPlayer.CurrentParty != null)
             {
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
                 if (requestingPlayer.CurrentParty != null && requestingPlayer.CurrentParty == targetPlayer.CurrentParty)
-                    return GroupingOperationResult.eGOPR_NoChange;
-#else
-                if (requestingPlayer.CurrentParty != null && requestingPlayer.CurrentParty == targetPlayer.CurrentParty)
-                    return GroupingOperationResult.eGOPR_SystemError;
-#endif
+                    return PartyApi.GroupingOperationResult.eGOPR_NoChange;
 
-                return GroupingOperationResult.eGOPR_AlreadyInParty;
+                return PartyApi.GroupingOperationResult.eGOPR_AlreadyInParty;
             }
 
             if (targetPlayer.PendingParty != null)
-                return GroupingOperationResult.eGOPR_AlreadyHasInvite;
+                return PartyApi.GroupingOperationResult.eGOPR_AlreadyHasInvite;
 
             MasterParty party = requestingPlayer.CurrentParty;
             if (party == null)
@@ -199,189 +184,163 @@ namespace MHServerEmu.PlayerManagement.Social
             else
             {
                 if (requestingPlayer != party.Leader)
-                    return GroupingOperationResult.eGOPR_NotLeader;
+                    return PartyApi.GroupingOperationResult.eGOPR_NotLeader;
             }
 
             if (party.IsFull())
-                return GroupingOperationResult.eGOPR_PartyFull;
+                return PartyApi.GroupingOperationResult.eGOPR_PartyFull;
 
             party.AddInvite(targetPlayer);
 
             Logger.Trace($"DoPartyOperationInvitePlayer(): Success for [{requestingPlayer}] => [{targetPlayer}]");
 
-            return GroupingOperationResult.eGOPR_Success;
+            return PartyApi.GroupingOperationResult.eGOPR_Success;
         }
 
-        private GroupingOperationResult DoPartyOperationAcceptInvite(PlayerHandle player)
+        private PartyApi.GroupingOperationResult DoPartyOperationAcceptInvite(PlayerHandle player)
         {
             if (player == null)
-                return GroupingOperationResult.eGOPR_SystemError;
+                return PartyApi.GroupingOperationResult.eGOPR_SystemError;
 
             if (player.PendingParty == null)
-                return GroupingOperationResult.eGOPR_PendingPartyDisbanded;
+                return PartyApi.GroupingOperationResult.eGOPR_PendingPartyDisbanded;
 
             if (player.CurrentParty != null)
-                return GroupingOperationResult.eGOPR_AlreadyInParty;
+                return PartyApi.GroupingOperationResult.eGOPR_AlreadyInParty;
 
             MasterParty party = player.PendingParty;
             if (party.HasInvite(player) == false)
             {
                 player.PendingParty = null;
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
-                return GroupingOperationResult.eGOPR_NoPendingInvite;
-#else
-                return GroupingOperationResult.eGOPR_SystemError;
-#endif
+                return PartyApi.GroupingOperationResult.eGOPR_NoPendingInvite;
             }
 
             if (party.IsFull())
-                return GroupingOperationResult.eGOPR_PartyFull;
+                return PartyApi.GroupingOperationResult.eGOPR_PartyFull;
 
             party.AddMember(player);
             
-            return GroupingOperationResult.eGOPR_Success;
+            return PartyApi.GroupingOperationResult.eGOPR_Success;
         }
 
-        private GroupingOperationResult DoPartyOperationDeclineInvite(PlayerHandle player)
+        private PartyApi.GroupingOperationResult DoPartyOperationDeclineInvite(PlayerHandle player)
         {
             if (player == null)
-                return GroupingOperationResult.eGOPR_SystemError;
+                return PartyApi.GroupingOperationResult.eGOPR_SystemError;
 
             if (player.PendingParty == null)
-                return GroupingOperationResult.eGOPR_PendingPartyDisbanded;
+                return PartyApi.GroupingOperationResult.eGOPR_PendingPartyDisbanded;
 
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
             MasterParty party = player.PendingParty;
             if (party.HasInvite(player) == false)
-                return GroupingOperationResult.eGOPR_NoPendingInvite;
-#else
-            MasterParty party = player.PendingParty;
-            if (party.HasInvite(player) == false)
-                return GroupingOperationResult.eGOPR_SystemError;
-#endif
+                return PartyApi.GroupingOperationResult.eGOPR_NoPendingInvite;
 
             CancelPartyInvite(player);
 
-            return GroupingOperationResult.eGOPR_Success;
+            return PartyApi.GroupingOperationResult.eGOPR_Success;
         }
 
-        private GroupingOperationResult DoPartyOperationLeaveParty(PlayerHandle player)
+        private PartyApi.GroupingOperationResult DoPartyOperationLeaveParty(PlayerHandle player)
         {
             if (player == null)
-                return GroupingOperationResult.eGOPR_SystemError;
+                return PartyApi.GroupingOperationResult.eGOPR_SystemError;
 
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
             MasterParty party = player.CurrentParty;
             if (party == null)
-                return GroupingOperationResult.eGOPR_NotInParty;
-#else
-            MasterParty party = player.CurrentParty;
-            if (party == null)
-                return GroupingOperationResult.eGOPR_SystemError;
-#endif
+                return PartyApi.GroupingOperationResult.eGOPR_NotInParty;
 
             RemoveMemberFromParty(player, GroupLeaveReason.GROUP_LEAVE_REASON_LEFT);
-            return GroupingOperationResult.eGOPR_Success;
+            return PartyApi.GroupingOperationResult.eGOPR_Success;
         }
 
-        private GroupingOperationResult DoPartyOperationDisbandParty(PlayerHandle player)
+        private PartyApi.GroupingOperationResult DoPartyOperationDisbandParty(PlayerHandle player)
         {
-            GroupingOperationResult result = ValidatePartyLeader(player);
-            if (result != GroupingOperationResult.eGOPR_Success)
+            PartyApi.GroupingOperationResult result = ValidatePartyLeader(player);
+            if (result != PartyApi.GroupingOperationResult.eGOPR_Success)
                 return result;
 
             DisbandParty(player.CurrentParty);
-            return GroupingOperationResult.eGOPR_Success;
+            return PartyApi.GroupingOperationResult.eGOPR_Success;
         }
 
-        private GroupingOperationResult DoPartyOperationKickPlayer(PlayerHandle requestingPlayer, PlayerHandle targetPlayer)
+        private PartyApi.GroupingOperationResult DoPartyOperationKickPlayer(PlayerHandle requestingPlayer, PlayerHandle targetPlayer)
         {
             if (targetPlayer == null)
-                return GroupingOperationResult.eGOPR_TargetPlayerNotFound;
+                return PartyApi.GroupingOperationResult.eGOPR_TargetPlayerNotFound;
 
-            GroupingOperationResult result = ValidatePartyLeader(requestingPlayer);
-            if (result != GroupingOperationResult.eGOPR_Success)
+            PartyApi.GroupingOperationResult result = ValidatePartyLeader(requestingPlayer);
+            if (result != PartyApi.GroupingOperationResult.eGOPR_Success)
                 return result;
 
             RemoveMemberFromParty(targetPlayer, GroupLeaveReason.GROUP_LEAVE_REASON_BOOTED);
-            return GroupingOperationResult.eGOPR_Success;
+            return PartyApi.GroupingOperationResult.eGOPR_Success;
         }
 
-        private GroupingOperationResult DoPartyOperationChangeLeader(PlayerHandle requestingPlayer, PlayerHandle targetPlayer)
+        private PartyApi.GroupingOperationResult DoPartyOperationChangeLeader(PlayerHandle requestingPlayer, PlayerHandle targetPlayer)
         {
             if (targetPlayer == null)
-                return GroupingOperationResult.eGOPR_TargetPlayerNotFound;
+                return PartyApi.GroupingOperationResult.eGOPR_TargetPlayerNotFound;
 
-            GroupingOperationResult result = ValidatePartyLeader(requestingPlayer);
-            if (result != GroupingOperationResult.eGOPR_Success)
+            PartyApi.GroupingOperationResult result = ValidatePartyLeader(requestingPlayer);
+            if (result != PartyApi.GroupingOperationResult.eGOPR_Success)
                 return result;
 
             requestingPlayer.CurrentParty.SetLeader(targetPlayer);
-            return GroupingOperationResult.eGOPR_Success;
+            return PartyApi.GroupingOperationResult.eGOPR_Success;
         }
 
-        private GroupingOperationResult DoPartyOperationConvertToRaid(PlayerHandle player)
+        private PartyApi.GroupingOperationResult DoPartyOperationConvertToRaid(PlayerHandle player)
         {
-            GroupingOperationResult result = ValidatePartyLeader(player);
-            if (result != GroupingOperationResult.eGOPR_Success)
+            PartyApi.GroupingOperationResult result = ValidatePartyLeader(player);
+            if (result != PartyApi.GroupingOperationResult.eGOPR_Success)
                 return result;
 
             MasterParty party = player.CurrentParty;
 
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
             if (party.SetType(GroupType.GroupType_Raid) == false)
-                return GroupingOperationResult.eGOPR_NoChange;
-#else
-            if (party.SetType(GroupType.GroupType_Raid) == false)
-                return GroupingOperationResult.eGOPR_SystemError;
-#endif
+                return PartyApi.GroupingOperationResult.eGOPR_NoChange;
 
             foreach (PlayerHandle member in party)
                 member.CheckWorldViewRegionAvailability();
 
-            return GroupingOperationResult.eGOPR_Success;           
+            return PartyApi.GroupingOperationResult.eGOPR_Success;           
         }
 
-        private GroupingOperationResult DoPartyOperationConvertToParty(PlayerHandle player)
+        private PartyApi.GroupingOperationResult DoPartyOperationConvertToParty(PlayerHandle player)
         {
-            GroupingOperationResult result = ValidatePartyLeader(player);
-            if (result != GroupingOperationResult.eGOPR_Success)
+            PartyApi.GroupingOperationResult result = ValidatePartyLeader(player);
+            if (result != PartyApi.GroupingOperationResult.eGOPR_Success)
                 return result;
 
             MasterParty party = player.CurrentParty;
 
             if (party.MemberCount > GameDatabase.GlobalsPrototype.PlayerPartyMaxSize)
-                return GroupingOperationResult.eGOPR_PartyFull;
+                return PartyApi.GroupingOperationResult.eGOPR_PartyFull;
 
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
             if (party.SetType(GroupType.GroupType_Party) == false)
-                return GroupingOperationResult.eGOPR_NoChange;
-#else
-            if (party.SetType(GroupType.GroupType_Party) == false)
-                return GroupingOperationResult.eGOPR_SystemError;
-#endif
+                return PartyApi.GroupingOperationResult.eGOPR_NoChange;
 
             foreach (PlayerHandle member in party)
                 member.CheckWorldViewRegionAvailability();
 
-            return GroupingOperationResult.eGOPR_Success;
+            return PartyApi.GroupingOperationResult.eGOPR_Success;
         }
 
 #if GAME_VERSION_1_52 || GAME_VERSION_1_53
-        private GroupingOperationResult DoPartyOperationChangeDifficulty(PlayerHandle player, PrototypeId difficultyTierProtoRef)
+        private PartyApi.GroupingOperationResult DoPartyOperationChangeDifficulty(PlayerHandle player, PrototypeId difficultyTierProtoRef)
         {
-            GroupingOperationResult result = ValidatePartyLeader(player);
-            if (result != GroupingOperationResult.eGOPR_Success)
+            PartyApi.GroupingOperationResult result = ValidatePartyLeader(player);
+            if (result != PartyApi.GroupingOperationResult.eGOPR_Success)
                 return result;
 
             if (!Verify.IsTrue(difficultyTierProtoRef != PrototypeId.Invalid))
-                return GroupingOperationResult.eGOPR_SystemError;
+                return PartyApi.GroupingOperationResult.eGOPR_SystemError;
 
             // CurrentParty is null checked in ValidatePartyLeader()
             if (player.CurrentParty.SetDifficultyTier(difficultyTierProtoRef) == false)
-                return GroupingOperationResult.eGOPR_NoChange;
+                return PartyApi.GroupingOperationResult.eGOPR_NoChange;
 
-            return GroupingOperationResult.eGOPR_Success;
+            return PartyApi.GroupingOperationResult.eGOPR_Success;
         }
 #endif
 
@@ -474,23 +433,18 @@ namespace MHServerEmu.PlayerManagement.Social
 
         #endregion
 
-        private static GroupingOperationResult ValidatePartyLeader(PlayerHandle player)
+        private static PartyApi.GroupingOperationResult ValidatePartyLeader(PlayerHandle player)
         {
             if (player == null)
-                return GroupingOperationResult.eGOPR_SystemError;
+                return PartyApi.GroupingOperationResult.eGOPR_SystemError;
 
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
             if (player.CurrentParty == null)
-                return GroupingOperationResult.eGOPR_NotInParty;
-#else
-            if (player.CurrentParty == null)
-                return GroupingOperationResult.eGOPR_SystemError;
-#endif
+                return PartyApi.GroupingOperationResult.eGOPR_NotInParty;
 
             if (player.CurrentParty.Leader != player)
-                return GroupingOperationResult.eGOPR_NotLeader;
+                return PartyApi.GroupingOperationResult.eGOPR_NotLeader;
 
-            return GroupingOperationResult.eGOPR_Success;
+            return PartyApi.GroupingOperationResult.eGOPR_Success;
         }
     }
 }

@@ -1,4 +1,5 @@
 ﻿using Gazillion;
+using Google.ProtocolBuffers;
 using MHServerEmu.Core.Config;
 using MHServerEmu.Core.Logging;
 using MHServerEmu.Core.Network;
@@ -61,8 +62,6 @@ namespace MHServerEmu.Games.Network
                     OnCommunityBroadcastBatch(communityBroadcastBatch);
                     break;
 
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
-                // V48_FIXME
                 case ServiceMessage.PartyOperationRequestServerResult partyOperationRequestServerResult:
                     OnPartyOperationRequestServerResult(partyOperationRequestServerResult);
                     break;
@@ -71,10 +70,15 @@ namespace MHServerEmu.Games.Network
                     OnPartyInfoServerUpdate(partyInfoServerUpdate);
                     break;
 
+#if GAME_VERSION_1_48
+                case ServiceMessage.RoutedGroupingMessage routedGroupingMessage:
+                    OnRoutedGroupingMessage(routedGroupingMessage);
+                    break;
+#endif
+
                 case ServiceMessage.PartyMemberInfoServerUpdate partyMemberInfoServerUpdate:
                     OnPartyMemberInfoServerUpdate(partyMemberInfoServerUpdate);
                     break;
-#endif
 
                 case ServiceMessage.PartyKickGracePeriod partyKickGracePeriod:
                     OnPartyKickGracePeriod(partyKickGracePeriod);
@@ -219,13 +223,11 @@ namespace MHServerEmu.Games.Network
             }
         }
 
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
-        // V48_FIXME
         private void OnPartyOperationRequestServerResult(in ServiceMessage.PartyOperationRequestServerResult partyOperationRequestServerResult)
         {
             ulong playerDbId = partyOperationRequestServerResult.PlayerDbId;
-            PartyOperationPayload request = partyOperationRequestServerResult.Request;
-            GroupingOperationResult result = partyOperationRequestServerResult.Result;
+            PartyApi.PartyOperationPayload request = partyOperationRequestServerResult.Request;
+            PartyApi.GroupingOperationResult result = partyOperationRequestServerResult.Result;
 
             Game.PartyManager.OnPartyOperationRequestServerResult(playerDbId, request, result);
         }
@@ -234,22 +236,30 @@ namespace MHServerEmu.Games.Network
         {
             ulong playerDbId = partyInfoServerUpdate.PlayerDbId;
             ulong groupId = partyInfoServerUpdate.GroupId;
-            PartyInfo partyInfo = partyInfoServerUpdate.PartyInfo;
+            PartyApi.PartyInfo? partyInfo = partyInfoServerUpdate.PartyInfo;
 
             Game.PartyManager.OnPartyInfoServerUpdate(playerDbId, groupId, partyInfo);
         }
+
+#if GAME_VERSION_1_48
+        private void OnRoutedGroupingMessage(in ServiceMessage.RoutedGroupingMessage routedGroupingMessage)
+        {
+            ulong playerDbId = routedGroupingMessage.PlayerDbId;
+            IMessage message = routedGroupingMessage.Message;
+
+            Game.PartyManager.OnRoutedGroupingMessage(playerDbId, message);
+        }
+#endif
 
         private void OnPartyMemberInfoServerUpdate(in ServiceMessage.PartyMemberInfoServerUpdate partyMemberInfoServerUpdate)
         {
             ulong playerDbId = partyMemberInfoServerUpdate.PlayerDbId;
             ulong groupId = partyMemberInfoServerUpdate.GroupId;
-            ulong memberDbId = partyMemberInfoServerUpdate.MemberDbId;
-            PartyMemberEvent memberEvent = partyMemberInfoServerUpdate.MemberEvent;
-            PartyMemberInfo memberInfo = partyMemberInfoServerUpdate.MemberInfo;
+            PartyApi.PartyMemberEvent memberEvent = partyMemberInfoServerUpdate.MemberEvent;
+            PartyApi.PartyMemberInfo memberInfo = partyMemberInfoServerUpdate.MemberInfo;
 
-            Game.PartyManager.OnPartyMemberInfoServerUpdate(playerDbId, groupId, memberDbId, memberEvent, memberInfo);
+            Game.PartyManager.OnPartyMemberInfoServerUpdate(playerDbId, groupId, memberEvent, memberInfo);
         }
-#endif
 
         private void OnPartyKickGracePeriod(in ServiceMessage.PartyKickGracePeriod partyKickGracePeriod)
         {

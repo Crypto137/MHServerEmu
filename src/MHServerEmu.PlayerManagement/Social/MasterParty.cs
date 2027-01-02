@@ -91,11 +91,8 @@ namespace MHServerEmu.PlayerManagement.Social
 
             if (_members.Contains(player) == false)
             {
-                // V48_FIXME
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
                 // Send update to existing players (the player we are adding will get this in the party info sync below)
-                SendPartyMemberInfoUpdate(player, PartyMemberEvent.ePME_Add, _members);
-#endif
+                SendPartyMemberInfoUpdate(player, PartyApi.PartyMemberEvent.ePME_Add, _members);
 
                 _pendingMembers.Remove(player);
                 player.PendingParty = null;
@@ -120,11 +117,8 @@ namespace MHServerEmu.PlayerManagement.Social
         {
             if (!Verify.IsNotNull(player)) return false; 
 
-            // V48_FIXME
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
             // Send this before removing so that the player we are removing gets the message as well.
-            SendPartyMemberInfoUpdate(player, PartyMemberEvent.ePME_Remove, _members);
-#endif
+            SendPartyMemberInfoUpdate(player, PartyApi.PartyMemberEvent.ePME_Remove, _members);
 
             if (_members.Remove(player) == false)
                 return false;
@@ -173,10 +167,7 @@ namespace MHServerEmu.PlayerManagement.Social
             if (!Verify.IsTrue(HasMember(player), $"Attempting to update player [{player}] who is not a member of party [{this}]"))
                 return false;
 
-            // V48_FIXME
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
-            SendPartyMemberInfoUpdate(player, PartyMemberEvent.ePME_Update, _members);
-#endif
+            SendPartyMemberInfoUpdate(player, PartyApi.PartyMemberEvent.ePME_Update, _members);
             return true;
         }
 
@@ -187,8 +178,20 @@ namespace MHServerEmu.PlayerManagement.Social
             if (!Verify.IsTrue(HasMember(player), $"Attempting to set player [{player}] as the leader of party [{this}], but this player is not in this party"))
                 return false;
 
+#if GAME_VERSION_1_48
+            PlayerHandle oldLeader = Leader;
+#endif
+
             Leader = player;
+
+#if GAME_VERSION_1_52 || GAME_VERSION_1_53
             SendPartyInfo(false, _members);
+#else
+            SendPartyInfo(true, _members);
+
+            if (oldLeader != null)
+                SendPlayerChangedGroupLeader(Leader, oldLeader, _members);
+#endif
 
             Logger.Trace($"SetLeader(): party=[{this}], player=[{player}]");
 
@@ -210,7 +213,13 @@ namespace MHServerEmu.PlayerManagement.Social
                 return false;
 
             Type = type;
+
+#if GAME_VERSION_1_52 || GAME_VERSION_1_53
             SendPartyInfo(false, _members);
+#else
+            SendPartyInfo(true, _members);
+            SendGroupChangeType(_members);
+#endif
 
             return true;
         }
@@ -258,18 +267,16 @@ namespace MHServerEmu.PlayerManagement.Social
                 if (player.CurrentGame == null)
                     continue;
 
-                // V48_FIXME
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
-                var request = PartyOperationPayload.CreateBuilder()
-                    .SetRequestingPlayerDbId(player.PlayerDbId)
-                    .SetRequestingPlayerName(player.PlayerName)
-                    .SetOperation(GroupingOperationType.eGOP_ServerNotification)
-                    .Build();
+                PartyApi.PartyOperationPayload request = new()
+                {
+                    RequestingPlayerDbId = player.PlayerDbId,
+                    RequestingPlayerName = player.PlayerName,
+                    Operation = PartyApi.GroupingOperationType.eGOP_ServerNotification,
+                };
 
                 ServiceMessage.PartyOperationRequestServerResult message = new(player.CurrentGame.Id, player.PlayerDbId,
-                    request, GroupingOperationResult.eGOPR_PendingPartyDisbanded);
+                    request, PartyApi.GroupingOperationResult.eGOPR_PendingPartyDisbanded);
                 ServerManager.Instance.SendMessageToService(GameServiceType.GameInstance, message);
-#endif
             }
 
             _pendingMembers.Clear();
@@ -284,27 +291,28 @@ namespace MHServerEmu.PlayerManagement.Social
 
         private void SendPartyInfo(bool includeMemberInfo, List<PlayerHandle> recipients)
         {
-            // V48_FIXME
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
             if (recipients.Count == 0)
                 return;
 
-            var partyInfoBuilder = PartyInfo.CreateBuilder()
-                .SetGroupId(Id)
-                .SetType(Type)
-                .SetLeaderDbId(Leader != null ? Leader.PlayerDbId : 0)
-                .SetDifficultyTierProtoId((ulong)DifficultyTierProtoRef);
+            PartyApi.PartyInfo partyInfo = new()
+            {
+                GroupId = Id,
+                Type = Type,
+                LeaderDbId = Leader != null ? Leader.PlayerDbId : 0,
+#if GAME_VERSION_1_52 || GAME_VERSION_1_53
+                DifficultyTierProtoId = (ulong)DifficultyTierProtoRef,
+#endif
+            };
 
             if (includeMemberInfo)
             {
+                partyInfo.Members ??= new(_members.Count);
                 foreach (PlayerHandle player in _members)
                 {
-                    PartyMemberInfo memberInfo = BuildPartyMemberInfo(player);
-                    partyInfoBuilder.AddMembers(memberInfo);
+                    BuildPartyMemberInfo(player, out PartyApi.PartyMemberInfo memberInfo);
+                    partyInfo.Members.Add(memberInfo);
                 }
             }
-
-            PartyInfo partyInfo = partyInfoBuilder.Build();
 
             foreach (PlayerHandle player in recipients)
             {
@@ -314,20 +322,68 @@ namespace MHServerEmu.PlayerManagement.Social
                 ServiceMessage.PartyInfoServerUpdate message = new(player.CurrentGame.Id, player.PlayerDbId, Id, partyInfo);
                 ServerManager.Instance.SendMessageToService(GameServiceType.GameInstance, message);
             }
-#endif
         }
 
-        // V48_FIXME
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
-        private void SendPartyMemberInfoUpdate(PlayerHandle member, PartyMemberEvent memberEvent, List<PlayerHandle> recipients)
+#if GAME_VERSION_1_48
+        private void SendGroupChangeType(List<PlayerHandle> recipients)
+        {
+            foreach (PlayerHandle member in recipients)
+            {
+                if (member.CurrentGame == null)
+                    continue;
+
+                GroupChangeType groupChangeType = GroupChangeType.CreateBuilder()
+                    .SetGroupId(Id)
+                    .SetType(Type)
+                    .SetConfirm(Leader != null && member.PlayerDbId != Leader.PlayerDbId)
+                    .Build();
+
+                ServiceMessage.RoutedGroupingMessage message = new(member.CurrentGame.Id, member.PlayerDbId, groupChangeType);
+                ServerManager.Instance.SendMessageToService(GameServiceType.GameInstance, message);
+            }
+        }
+#endif
+
+#if GAME_VERSION_1_48
+        private void SendPlayerChangedGroupLeader(PlayerHandle newLeader, PlayerHandle oldLeader, List<PlayerHandle> recipients)
+        {
+            PerPlayerInfo newLeaderInfo = PerPlayerInfo.CreateBuilder()
+                .SetPlayerName(newLeader.PlayerName)
+                .SetPlayerSessionId(newLeader.PlayerDbId)
+                .SetPlayerDbId(newLeader.PlayerDbId)
+                .Build();
+
+            PerPlayerInfo oldLeaderInfo = PerPlayerInfo.CreateBuilder()
+                .SetPlayerName(oldLeader.PlayerName)
+                .SetPlayerSessionId(oldLeader.PlayerDbId)
+                .SetPlayerDbId(oldLeader.PlayerDbId)
+                .Build();
+
+            foreach (PlayerHandle member in recipients)
+            {
+                if (member.CurrentGame == null)
+                    continue;
+
+                PlayerChangedGroupLeader playerChangedGroupLeader = PlayerChangedGroupLeader.CreateBuilder()
+                    .SetRequestingGameId(member.CurrentGame.Id)
+                    .SetGroupId(Id)
+                    .SetNewLeader(newLeaderInfo)
+                    .SetOldLeader(oldLeaderInfo)
+                    .Build();
+
+                ServiceMessage.RoutedGroupingMessage message = new(member.CurrentGame.Id, member.PlayerDbId, playerChangedGroupLeader);
+                ServerManager.Instance.SendMessageToService(GameServiceType.GameInstance, message);
+            }
+        }
+#endif
+
+        private void SendPartyMemberInfoUpdate(PlayerHandle member, PartyApi.PartyMemberEvent memberEvent, List<PlayerHandle> recipients)
         {
             // This is valid (e.g. when adding the first member)
             if (recipients.Count == 0)
                 return;
 
-            PartyMemberInfo memberInfo = null;
-            if (memberEvent != PartyMemberEvent.ePME_Remove)
-                memberInfo = BuildPartyMemberInfo(member);
+            BuildPartyMemberInfo(member, out PartyApi.PartyMemberInfo memberInfo);
 
             foreach (PlayerHandle player in recipients)
             {
@@ -335,24 +391,20 @@ namespace MHServerEmu.PlayerManagement.Social
                     continue;
 
                 ServiceMessage.PartyMemberInfoServerUpdate message = new(player.CurrentGame.Id, player.PlayerDbId,
-                    Id, member.PlayerDbId, memberEvent, memberInfo);
+                    Id, memberEvent, memberInfo);
                 ServerManager.Instance.SendMessageToService(GameServiceType.GameInstance, message);
             }
         }
-#endif
 
-        // V48_FIXME
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
-        private static PartyMemberInfo BuildPartyMemberInfo(PlayerHandle member)
+        private static void BuildPartyMemberInfo(PlayerHandle member, out PartyApi.PartyMemberInfo memberInfo)
         {
-            var builder = PartyMemberInfo.CreateBuilder()
-                .SetPlayerDbId(member.PlayerDbId)
-                .SetPlayerName(member.PlayerName);
+            memberInfo = new()
+            {
+                PlayerDbId = member.PlayerDbId,
+                PlayerName = member.PlayerName,
+            };
 
-            member.GetPartyBoosts(builder);
-
-            return builder.Build();
+            member.GetPartyBoosts(ref memberInfo);
         }
-#endif
     }
 }

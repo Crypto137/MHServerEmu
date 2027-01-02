@@ -230,8 +230,6 @@ namespace MHServerEmu.PlayerManagement.Social
 
         private void OnGuildInvite(GuildInvite guildInvite)
         {
-            // V48_FIXME
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
             PlayerHandle invitedByPlayer = _playerManager.ClientManager.GetPlayer(guildInvite.InvitedByPlayerId);
             if (invitedByPlayer == null || invitedByPlayer.State != PlayerHandleState.InGame)
                 return;
@@ -241,9 +239,13 @@ namespace MHServerEmu.PlayerManagement.Social
                 return;
 
             // Cases where toInvitePlayer is null will be handled by InvitePlayer()
+#if GAME_VERSION_1_52 || GAME_VERSION_1_53
             PlayerHandle toInvitePlayer = guildInvite.HasToInvitePlayerId && guildInvite.ToInvitePlayerId != 0
                 ? _playerManager.ClientManager.GetPlayer(guildInvite.ToInvitePlayerId)
                 : _playerManager.ClientManager.GetPlayer(guildInvite.ToInvitePlayerName);
+#else
+            PlayerHandle toInvitePlayer = _playerManager.ClientManager.GetPlayer(guildInvite.ToInvitePlayerName);
+#endif
 
             GuildInviteResultCode result = guild.InvitePlayer(toInvitePlayer, invitedByPlayer);
 
@@ -253,7 +255,9 @@ namespace MHServerEmu.PlayerManagement.Social
                 // Make sure the GuildInvite has all the correct info (e.g. name case)
                 guildInvite = GuildInvite.CreateBuilder()
                     .SetToInvitePlayerName(toInvitePlayer.PlayerName)
+#if GAME_VERSION_1_52 || GAME_VERSION_1_53
                     .SetToInvitePlayerId(toInvitePlayer.PlayerDbId)
+#endif
                     .SetInvitedByPlayerId(invitedByPlayer.PlayerDbId)
                     .Build();
             }
@@ -266,7 +270,6 @@ namespace MHServerEmu.PlayerManagement.Social
 
             ServiceMessage.GuildMessageToClient message = new(invitedByPlayer.CurrentGame.Id, invitedByPlayer.PlayerDbId, clientMessage);
             ServerManager.Instance.SendMessageToService(GameServiceType.GameInstance, message);
-#endif
         }
 
         private void OnGuildRespondToInvite(GuildRespondToInvite guildRespondToInvite)
@@ -298,13 +301,15 @@ namespace MHServerEmu.PlayerManagement.Social
 
         private void OnGuildChangeMember(GuildChangeMember guildChangeMember)
         {
-            // V48_FIXME
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
             PlayerHandle sourcePlayer = _playerManager.ClientManager.GetPlayer(guildChangeMember.SourcePlayerId);
             if (sourcePlayer == null || sourcePlayer.State != PlayerHandleState.InGame)
                 return;
 
+#if GAME_VERSION_1_52 || GAME_VERSION_1_53
             ulong targetPlayerId = guildChangeMember.TargetPlayerId;
+#else
+            PlayerNameCache.Instance.TryGetPlayerDbId(guildChangeMember.TargetPlayerName, out ulong targetPlayerId, out _);
+#endif
             GuildMembership newMembership = guildChangeMember.TargetNewMembership;
 
             MasterGuild guild = sourcePlayer.Guild;
@@ -321,7 +326,6 @@ namespace MHServerEmu.PlayerManagement.Social
 
             ServiceMessage.GuildMessageToClient message = new(sourcePlayer.CurrentGame.Id, sourcePlayer.PlayerDbId, clientMessage);
             ServerManager.Instance.SendMessageToService(GameServiceType.GameInstance, message);
-#endif
         }
 
         private void OnGuildChangeMotd(GuildChangeMotd guildChangeMotd)

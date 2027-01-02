@@ -774,17 +774,15 @@ namespace MHServerEmu.PlayerManagement.Players
 #endif
         }
 
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
-        // V48_FIXME
-        public void GetPartyBoosts(PartyMemberInfo.Builder infoBuilder)
+        public void GetPartyBoosts(ref PartyApi.PartyMemberInfo memberInfo)
         {
             if (_partyBoosts.Count == 0)
                 return;
 
+            memberInfo.Boosts ??= new();
             foreach (PrototypeGuid partyBoost in _partyBoosts)
-                infoBuilder.AddBoosts((ulong)partyBoost);
+                memberInfo.Boosts.Add((ulong)partyBoost);
         }
-#endif
 
         public void SetPartyBoosts(List<ulong> boosts)
         {

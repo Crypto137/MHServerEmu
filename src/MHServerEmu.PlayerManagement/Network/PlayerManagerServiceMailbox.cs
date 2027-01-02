@@ -93,8 +93,6 @@ namespace MHServerEmu.PlayerManagement.Network
                     OnCommunityStatusRequest(communityStatusRequest);
                     break;
 
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
-                // V48_FIXME
                 case ServiceMessage.PartyOperationRequest partyOperationRequest:
                     OnPartyOperationRequest(partyOperationRequest);
                     break;
@@ -102,7 +100,6 @@ namespace MHServerEmu.PlayerManagement.Network
                 case ServiceMessage.PartyBoostUpdate partyBoostUpdate:
                     OnPartyBoostUpdate(partyBoostUpdate);
                     break;
-#endif
 
                 case ServiceMessage.GuildMessageToPlayerManager guildMessageFromGame:
                     OnGuildMessageFromGame(guildMessageFromGame);
@@ -363,15 +360,13 @@ namespace MHServerEmu.PlayerManagement.Network
             _playerManager.CommunityRegistry.RequestMemberBroadcast(gameId, playerDbId, members);
         }
 
-#if GAME_VERSION_1_52 || GAME_VERSION_1_53
-        // V48_FIXME
         private void OnPartyOperationRequest(in ServiceMessage.PartyOperationRequest partyOperationRequest)
         {
-            PartyOperationPayload request = partyOperationRequest.Request;
+            PartyApi.PartyOperationPayload request = partyOperationRequest.Request;
 
             using var playersToNotifyHandle = HashSetPool<PlayerHandle>.Get(out HashSet<PlayerHandle> playersToNotify);
 
-            GroupingOperationResult result = _playerManager.PartyManager.DoPartyOperation(ref request, playersToNotify);
+            PartyApi.GroupingOperationResult result = _playerManager.PartyManager.DoPartyOperation(ref request, playersToNotify);
 
             if (!Verify.IsTrue(playersToNotify.Count != 0)) return;
 
@@ -400,7 +395,6 @@ namespace MHServerEmu.PlayerManagement.Network
             player.SetPartyBoosts(boosts);
             player.CurrentParty?.UpdateMember(player);
         }
-#endif
 
         private void OnGuildMessageFromGame(in ServiceMessage.GuildMessageToPlayerManager guildMessageFromGame)
         {
