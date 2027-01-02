@@ -142,6 +142,7 @@ namespace MHServerEmu.Games.Social.Parties
 
                 player.SendMessage(clientUpdate.Build());
 #else
+                // V48_NOTE: 1.48 also has ClientCreateGroup, which we currently don't use.
                 if (partyInfo is PartyApi.PartyInfo partyInfoValue && partyInfoValue.Members != null)
                     player.PlayerConnection.SendGroupingMessage(partyInfoValue.ToProtobuf());
 #endif
@@ -316,37 +317,46 @@ namespace MHServerEmu.Games.Social.Parties
         }
 
 #if GAME_VERSION_1_48
+        private static GroupingOperationResult GetGazillionGroupingOperationResult(PartyApi.GroupingOperationResult result)
+        {
+            return result switch
+            {
+                PartyApi.GroupingOperationResult.eGOPR_Success                  => GroupingOperationResult.eGOPR_Success,
+                PartyApi.GroupingOperationResult.eGOPR_SystemError              => GroupingOperationResult.eGOPR_SystemError,
+                PartyApi.GroupingOperationResult.eGOPR_TargetPlayerNotFound     => GroupingOperationResult.eGOPR_TargetPlayerNotFound,
+                PartyApi.GroupingOperationResult.eGOPR_TargetedSelf             => GroupingOperationResult.eGOPR_TargetedSelf,
+                PartyApi.GroupingOperationResult.eGOPR_AlreadyHasInvite         => GroupingOperationResult.eGOPR_AlreadyHasInvite,
+                PartyApi.GroupingOperationResult.eGOPR_PartyFull                => GroupingOperationResult.eGOPR_PartyFull,
+                PartyApi.GroupingOperationResult.eGOPR_NotLeader                => GroupingOperationResult.eGOPR_NotLeader,
+                PartyApi.GroupingOperationResult.eGOPR_PendingPartyDisbanded    => GroupingOperationResult.eGOPR_PendingPartyDisbanded,
+                PartyApi.GroupingOperationResult.eGOPR_AlreadyInParty           => GroupingOperationResult.eGOPR_AlreadyInParty,
+                // 1.48 values without equivalents: eGOPR_AutoParyPreventsKick, eGOPR_PartyPortalLeadsToMatch
+                _                                                               => GroupingOperationResult.eGOPR_SystemError,
+            };
+        }
+#endif
+
+#if GAME_VERSION_1_48
         private static IMessage BuildResultMessage(Player player, in PartyApi.PartyOperationPayload request, PartyApi.GroupingOperationResult result)
         {
-            // Messages handled by the 1.48 client:
-            // - ClientInvitedToGroup
-            // - ClientInviteAcceptFailed
-            // - ClientCreateGroup
-            // - PlayerJoinedGroup
-            // - GroupChangeType
-            // - PlayerLeftGroup
-            // - PlayerChangedGroupLeader
-            // - ClientBootedFromGroup
-            // - KickGroupMemberAttemptFailed
-            // - PlayerDeclinedInvite
-            // - CurrentPartyInfo
-
             switch (request.Operation)
             {
                 case PartyApi.GroupingOperationType.eGOP_InvitePlayer:
-                    if (request.TargetPlayerDbId != player.DatabaseUniqueId)
-                        return null;
-
-                    return ClientInvitedToGroup.CreateBuilder()
-                        .SetInvitingPlayerName(request.RequestingPlayerName)
-                        .SetGroupId(0)
-                        .SetUsePortal(false)
-                        .SetHasTemporaryRegions(false)
-                        .Build();
+                    if (player.DatabaseUniqueId == request.TargetPlayerDbId)
+                    {
+                        return ClientInvitedToGroup.CreateBuilder()
+                            .SetInvitingPlayerName(request.RequestingPlayerName)
+                            .SetGroupId(0)
+                            .SetUsePortal(false)
+                            .SetHasTemporaryRegions(false)
+                            .Build();
+                    }
+                    break;
 
                 case PartyApi.GroupingOperationType.eGOP_AcceptInvite:
-                    // TODO: send ClientInviteAcceptFailed to target player when the result is a failure.
-                    return null;
+                    if (player.DatabaseUniqueId == request.RequestingPlayerDbId)
+                        return ClientInviteAcceptFailed.DefaultInstance;
+                    break;
 
                 case PartyApi.GroupingOperationType.eGOP_DeclineInvite:
                     return PlayerDeclinedInvite.CreateBuilder()
@@ -354,10 +364,17 @@ namespace MHServerEmu.Games.Social.Parties
                         .SetDeclinerSessionId(request.RequestingPlayerDbId)
                         .Build();
 
-                default:
-                    //Verify.IsTrue(false, $"Unhandle grouping operation type {request.Operation}");
-                    return null;
+                case PartyApi.GroupingOperationType.eGOP_KickPlayer:
+                    if (result != PartyApi.GroupingOperationResult.eGOPR_Success)
+                    {
+                        return KickGroupMemberAttemptFailed.CreateBuilder()
+                            .SetReason(GetGazillionGroupingOperationResult(result))
+                            .Build();
+                    }
+                    break;
             }
+
+            return null;
         }
 #endif
     }
