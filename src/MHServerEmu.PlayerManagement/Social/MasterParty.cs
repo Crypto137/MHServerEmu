@@ -312,12 +312,7 @@ namespace MHServerEmu.PlayerManagement.Social
             if (recipients.Count == 0)
                 return;
 
-            PartyApi.PartyMemberInfo? memberInfo = null;
-            if (memberEvent != PartyApi.PartyMemberEvent.ePME_Remove)
-            {
-                BuildPartyMemberInfo(member, out PartyApi.PartyMemberInfo memberInfoValue);
-                memberInfo = memberInfoValue;
-            }
+            BuildPartyMemberInfo(member, out PartyApi.PartyMemberInfo memberInfo);
 
             foreach (PlayerHandle player in recipients)
             {
@@ -325,7 +320,7 @@ namespace MHServerEmu.PlayerManagement.Social
                     continue;
 
                 ServiceMessage.PartyMemberInfoServerUpdate message = new(player.CurrentGame.Id, player.PlayerDbId,
-                    Id, member.PlayerDbId, memberEvent, memberInfo);
+                    Id, memberEvent, memberInfo);
                 ServerManager.Instance.SendMessageToService(GameServiceType.GameInstance, message);
             }
         }

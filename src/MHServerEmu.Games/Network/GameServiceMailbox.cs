@@ -238,11 +238,10 @@ namespace MHServerEmu.Games.Network
         {
             ulong playerDbId = partyMemberInfoServerUpdate.PlayerDbId;
             ulong groupId = partyMemberInfoServerUpdate.GroupId;
-            ulong memberDbId = partyMemberInfoServerUpdate.MemberDbId;
             PartyApi.PartyMemberEvent memberEvent = partyMemberInfoServerUpdate.MemberEvent;
-            PartyApi.PartyMemberInfo? memberInfo = partyMemberInfoServerUpdate.MemberInfo;
+            PartyApi.PartyMemberInfo memberInfo = partyMemberInfoServerUpdate.MemberInfo;
 
-            Game.PartyManager.OnPartyMemberInfoServerUpdate(playerDbId, groupId, memberDbId, memberEvent, memberInfo);
+            Game.PartyManager.OnPartyMemberInfoServerUpdate(playerDbId, groupId, memberEvent, memberInfo);
         }
 
         private void OnPartyKickGracePeriod(in ServiceMessage.PartyKickGracePeriod partyKickGracePeriod)

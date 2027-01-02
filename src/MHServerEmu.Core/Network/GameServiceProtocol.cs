@@ -402,16 +402,15 @@ namespace MHServerEmu.Core.Network
         /// <summary>
         /// [PlayerManager -> Game] Update the state of a party member in a party in a game instance.
         /// </summary>
-        public readonly struct PartyMemberInfoServerUpdate(ulong gameId, ulong playerDbId, ulong groupId, ulong memberDbId,
-            PartyApi.PartyMemberEvent memberEvent, in PartyApi.PartyMemberInfo? memberInfo)
+        public readonly struct PartyMemberInfoServerUpdate(ulong gameId, ulong playerDbId, ulong groupId,
+            PartyApi.PartyMemberEvent memberEvent, in PartyApi.PartyMemberInfo memberInfo)
             : IGameServiceMessage
         {
             public readonly ulong GameId = gameId;
             public readonly ulong PlayerDbId = playerDbId;
             public readonly ulong GroupId = groupId;
-            public readonly ulong MemberDbId = memberDbId;
             public readonly PartyApi.PartyMemberEvent MemberEvent = memberEvent;
-            public readonly PartyApi.PartyMemberInfo? MemberInfo = memberInfo;
+            public readonly PartyApi.PartyMemberInfo MemberInfo = memberInfo;
         }
 
         /// <summary>

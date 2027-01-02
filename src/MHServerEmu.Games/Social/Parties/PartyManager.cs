@@ -133,7 +133,7 @@ namespace MHServerEmu.Games.Social.Parties
             Player player = Game.EntityManager.GetEntityByDbGuid<Player>(playerDbId);
             if (player != null)
             {
-#if GAME_VERSION_1_52 || GAME_VERSION_1_52
+#if GAME_VERSION_1_52 || GAME_VERSION_1_53
                 var clientUpdate = PartyInfoClientUpdate.CreateBuilder()
                     .SetGroupId(groupId);
 
@@ -142,12 +142,16 @@ namespace MHServerEmu.Games.Social.Parties
 
                 player.SendMessage(clientUpdate.Build());
 #else
-                // V48_FIXME
+                if (partyInfo is PartyApi.PartyInfo partyInfoValue && partyInfoValue.Members != null)
+                {
+                    player.PlayerConnection.SendGroupingMessage(partyInfo.Value.ToProtobuf());
+                    // TODO: pass along data to send GroupChangeType and PlayerChangedGroupLeader
+                }
 #endif
             }
         }
 
-        public void OnPartyMemberInfoServerUpdate(ulong playerDbId, ulong groupId, ulong memberDbId, PartyApi.PartyMemberEvent memberEvent, in PartyApi.PartyMemberInfo? memberInfo)
+        public void OnPartyMemberInfoServerUpdate(ulong playerDbId, ulong groupId, PartyApi.PartyMemberEvent memberEvent, in PartyApi.PartyMemberInfo memberInfo)
         {
             // Update local party
             Party party = GetParty(groupId);
@@ -156,15 +160,15 @@ namespace MHServerEmu.Games.Social.Parties
                 switch (memberEvent)
                 {
                     case PartyApi.PartyMemberEvent.ePME_Add:
-                        party.AddMember(memberInfo.Value);
+                        party.AddMember(memberInfo);
                         break;
 
                     case PartyApi.PartyMemberEvent.ePME_Remove:
-                        party.RemoveMember(memberDbId, GroupLeaveReason.GROUP_LEAVE_REASON_LEFT);
+                        party.RemoveMember(memberInfo.PlayerDbId, GroupLeaveReason.GROUP_LEAVE_REASON_LEFT);
                         break;
 
                     case PartyApi.PartyMemberEvent.ePME_Update:
-                        party.UpdateMember(memberInfo.Value);
+                        party.UpdateMember(memberInfo);
                         break;
                 }
 
@@ -178,15 +182,51 @@ namespace MHServerEmu.Games.Social.Parties
 #if GAME_VERSION_1_52 || GAME_VERSION_1_52
                 var clientUpdate = PartyMemberInfoClientUpdate.CreateBuilder()
                     .SetGroupId(groupId)
-                    .SetMemberDbGuid(memberDbId)
+                    .SetMemberDbGuid(memberInfo.PlayerDbId)
                     .SetMemberEvent((Gazillion.PartyMemberEvent)memberEvent);
 
-                if (memberInfo != null)
-                    clientUpdate.SetMemberInfo(memberInfo.Value.ToProtobuf());
+                if (memberEvent != PartyApi.PartyMemberEvent.ePME_Remove)
+                    clientUpdate.SetMemberInfo(memberInfo.ToProtobuf());
 
                 player.SendMessage(clientUpdate.Build());
 #else
-                // V48_FIXME
+                IMessage clientUpdate = null;
+
+                switch (memberEvent)
+                {
+                    case PartyApi.PartyMemberEvent.ePME_Add:
+                        clientUpdate = PlayerJoinedGroup.CreateBuilder()
+                            .SetJoiningPlayerName(memberInfo.PlayerName)
+                            .SetPlayerSessionId(memberInfo.PlayerDbId)
+                            .SetGroupId(groupId)
+                            .Build();
+                        break;
+
+                    case PartyApi.PartyMemberEvent.ePME_Remove:
+                        if (memberInfo.PlayerDbId == playerDbId)
+                        {
+                            clientUpdate = ClientBootedFromGroup.CreateBuilder()
+                                .SetGroupId(groupId)
+                                .SetLeaveReason(GroupLeaveReason.GROUP_LEAVE_REASON_LEFT)
+                                .Build();
+                        }
+                        else
+                        {
+                            clientUpdate = PlayerLeftGroup.CreateBuilder()
+                                .SetLeaverName(memberInfo.PlayerName)
+                                .SetPlayerSessionId(memberInfo.PlayerDbId)
+                                .SetGroupId(groupId)
+                                .SetLeaveReason(GroupLeaveReason.GROUP_LEAVE_REASON_LEFT)
+                                .Build();
+                        }
+                        break;
+
+                    // Update is used only to update party boost conditions,
+                    // which don't appear to be replicated to clients in pre-BUE.
+                }
+
+                if (clientUpdate != null)
+                    player.PlayerConnection.SendGroupingMessage(clientUpdate);
 #endif
             }
         }
@@ -301,20 +341,16 @@ namespace MHServerEmu.Games.Social.Parties
 
                 case PartyApi.GroupingOperationType.eGOP_AcceptInvite:
                     // TODO: send ClientInviteAcceptFailed to target player when the result is a failure.
-                    return PlayerJoinedGroup.CreateBuilder()
-                        .SetJoiningPlayerName(request.RequestingPlayerName)
-                        .SetPlayerSessionId(0)
-                        .SetGroupId(0)
-                        .Build();
+                    return null;
 
                 case PartyApi.GroupingOperationType.eGOP_DeclineInvite:
                     return PlayerDeclinedInvite.CreateBuilder()
-                        .SetDeclinerName(request.TargetPlayerName)
-                        .SetDeclinerSessionId(0)
+                        .SetDeclinerName(request.RequestingPlayerName)
+                        .SetDeclinerSessionId(request.RequestingPlayerDbId)
                         .Build();
 
                 default:
-                    Verify.IsTrue(false, $"Unhandle grouping operation type {request.Operation}");
+                    //Verify.IsTrue(false, $"Unhandle grouping operation type {request.Operation}");
                     return null;
             }
         }

@@ -130,7 +130,7 @@
 #if GAME_VERSION_1_52 || GAME_VERSION_1_53
             public readonly Gazillion.PartyMemberInfo ToProtobuf()
             {
-                Gazillion.PartyMemberInfo.Builder builder = Gazillion.PartyMemberInfo.CreateBuilder()
+                var builder = Gazillion.PartyMemberInfo.CreateBuilder()
                     .SetPlayerDbId(PlayerDbId)
                     .SetPlayerName(PlayerName);
 
@@ -147,6 +147,15 @@
                     builder.SetSecondaryPlayerName(SecondaryPlayerName);
 
                 return builder.Build();
+            }
+#else
+            public readonly Gazillion.PerPlayerInfo ToProtobuf()
+            {
+                return Gazillion.PerPlayerInfo.CreateBuilder()
+                    .SetPlayerName(PlayerName)
+                    .SetPlayerSessionId(PlayerDbId)
+                    .SetPlayerDbId(PlayerDbId)
+                    .Build();
             }
 #endif
         }
@@ -169,7 +178,7 @@
 #if GAME_VERSION_1_52 || GAME_VERSION_1_53
             public readonly Gazillion.PartyInfo ToProtobuf()
             {
-                Gazillion.PartyInfo.Builder builder = Gazillion.PartyInfo.CreateBuilder()
+                var builder = Gazillion.PartyInfo.CreateBuilder()
                     .SetGroupId(GroupId)
                     .SetType(Type)
                     .SetLeaderDbId(LeaderDbId)
@@ -189,6 +198,36 @@
 
                 if (VoiceChatFrontendPort != null)
                     builder.SetVoiceChatFrontendPort(VoiceChatFrontendPort);
+
+                return builder.Build();
+            }
+#else
+            public readonly Gazillion.CurrentPartyInfo ToProtobuf()
+            {
+                var builder = Gazillion.CurrentPartyInfo.CreateBuilder()
+                    .SetGroupId(GroupId)
+                    .SetGroupType(Type);
+
+                if (GroupPSNSessionId != null)
+                    builder.SetGroupPSNSessionId(GroupPSNSessionId);
+
+                if (Members != null)
+                {
+                    if (Members.Count == 1)
+                    {
+                        builder.SetLeader(Members[0].ToProtobuf());
+                    }
+                    else
+                    {
+                        foreach (PartyMemberInfo member in Members)
+                        {
+                            if (member.PlayerDbId == LeaderDbId)
+                                builder.SetLeader(member.ToProtobuf());
+                            else
+                                builder.AddMembers(member.ToProtobuf());
+                        }
+                    }
+                }
 
                 return builder.Build();
             }
